@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>AgrimensorAM V1.0 — CAD e Topografia</title>
+<title>AgrimensorAM V1.1 — CAD e Topografia</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#22272e">
@@ -434,7 +434,7 @@
    Unità di lavoro: millimetri. Sistema: X verso destra, Y verso l'alto.
    ============================================================ */
 "use strict";
-const CADVER="V1.0 del 26/12/2026", APPN="AgrimensorAM";
+const CADVER="V1.1 del 27/12/2026", APPN="AgrimensorAM";
 /* colori della tavola (sfondo, griglia, mirino): si cambiano da Visualizza > Aspetto e colori */
 let CVT={bg:"#212830",g1:"#28303a",g2:"#323c48",cross:"#c9d1da",box:"#e6ebf0",ucs:"#cfd5dc",light:false};
 const ENTTOOLS=new Set(["select","offset","trim","extend","fillet","chamfer","matchprop","hobj"]);
@@ -1147,7 +1147,7 @@ function aboutDialog(){
    '<p>Disegno 2D con unità, layer, tipi di linea, spessori, testi con caratteri, tratteggi, simboli, quote, '+
    'serie, stampa in scala con cartiglio e scambio in DXF; topografia con rilievi GNSS e libretti Pregeo.</p>'+
    '<p><b>Versione del file: '+CADVER+'</b> — se non vedi le novità, stai aprendo una copia vecchia del file: '+
-   'controlla questo numero e apri il file della cartella nuova (<i>Desktop › Agrimensor › AgrimensorAM_V1.0</i>).</p>'+
+   'controlla questo numero e apri il file della cartella nuova (<i>Desktop › Agrimensor › AgrimensorAM_V1.1</i>).</p>'+
    '<p style="color:#9aa3ae">Tutti i dati restano nel tuo computer: il disegno aperto viene ricordato dal browser e salvato nei file che crei tu.</p>');
 }
 /* tasto destro come in AutoCAD / Analist:
@@ -2227,16 +2227,16 @@ function layoutDocks(){
   S.pads={l:padL,r:padR,t:padT,b:padB};
 }
 function palsDialog(){
-  let h='<h3>Barre e finestre</h3><p>Spunta quello che vuoi tenere sullo schermo. Tutto si sposta trascinando l\'intestazione: '+
-    'verso un bordo si aggancia, verso il centro resta libero.</p><div style="display:flex;gap:24px">'+
+  let h='<h3>Barre e finestre</h3><p>Spunta quello che vuoi tenere sullo schermo. Per spostare una barra trascinala per le due righine: '+
+    'resta dove la lasci. Il pannello Topografia è fisso a destra.</p><div style="display:flex;gap:24px">'+
     '<div><div style="font-size:10.5px;letter-spacing:1px;color:var(--ink2);text-transform:uppercase;margin-bottom:5px">Barre dei comandi</div>'+
     PALS.map(p=>'<label class="osrow" style="grid-template-columns:18px 1fr"><input type="checkbox" data-pv="'+p.id+'"'+(PALSTATE[p.id].hid?"":" checked")+'><span>'+p.nm+'</span></label>').join("")+'</div>'+
     '<div><div style="font-size:10.5px;letter-spacing:1px;color:var(--ink2);text-transform:uppercase;margin-bottom:5px">Finestre</div>'+
     PANES.map(p=>'<label class="osrow" style="grid-template-columns:18px 1fr"><input type="checkbox" data-pv="'+p.id+'"'+(PALSTATE[p.id].hid?"":" checked")+'><span>'+p.nm+'</span></label>').join("")+'</div></div>';
   h+='<div style="height:8px"></div><label class="osrow" style="grid-template-columns:18px 1fr"><input type="checkbox" id="pIco"'+(S.palIcons?" checked":"")+'><span>Solo icone, senza il nome del comando (stile AutoCAD)</span></label>'+
      '<label class="osrow" style="grid-template-columns:18px 1fr"><input type="checkbox" id="pCp"'+(S.colpopOn?" checked":"")+'><span>Apri la tendina del colore quando seleziono un oggetto</span></label>'+
-     '<p style="color:#9aa3ae;font-size:12px">Trascina una barra per la sua intestazione: avvicinandola a un bordo della tavola si <b>aggancia</b> li '+
-     '(e il disegno si restringe per farle posto), portandola al centro torna libera.</p>'+
+     '<p style="color:#9aa3ae;font-size:12px">Vicino a un bordo compare un <b>riquadro azzurro</b>: la barra va proprio li '+
+     '(una riga o una colonna, nel punto che vuoi tu). Al centro resta libera.</p>'+
     '<div class="mbtns"><button id="mdock">Aggancia ai bordi</button><button id="mfree">Rendi libere</button>'+
     '<button id="mr">Rimetti a posto</button><button class="pri" id="mo">Chiudi</button></div>';
   mbox.innerHTML=h; modal.classList.add("show");
@@ -3135,7 +3135,7 @@ async function cmd(c){
 function helpGuide(){
   const sec=(t,b)=>'<p style="margin:8px 0 2px"><b>'+t+'</b></p><p style="margin:0">'+b+'</p>';
   ui.html('<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'+logoSvg(40,"gd")+'<h3 style="margin:0">Guida rapida</h3></div>'+
-  '<p class="note">La guida completa, passo passo e con le figure, e il file <b>Guida AgrimensorAM V1.0.pdf</b> nella stessa cartella del programma.</p>'+
+  '<p class="note">La guida completa, passo passo e con le figure, e il file <b>Guida AgrimensorAM V1.1.pdf</b> nella stessa cartella del programma.</p>'+
   sec("La finestra","In alto i <b>menu</b> come in AutoCAD: File, Modifica, Visualizza, Inserisci, Formato, Strumenti, Disegna, Quota, Modifica oggetti, Topografia. "+
     "Sotto, la barra <b>Layer e proprietà</b> (layer, colore, tipo linea, spessore). Le barre degli strumenti sono agganciate ai bordi: <b>Disegna</b> a sinistra, <b>Modifica</b> a destra, "+
     "<b>Standard</b>, <b>Vista</b>, <b>Snap oggetto</b>, <b>Quote e misure</b>, <b>Ordine</b> e <b>AutoCAD e importazioni</b> in alto. A destra il pannello <b>Topografia</b>. "+
@@ -3248,11 +3248,11 @@ async function updInstall(){
 }
 function installHelp(){
   ui.html('<h3>Come tenerlo sul PC, senza internet</h3>'+
-  '<p><b>Modo 1 — file singolo (funziona sempre).</b> Salva il file <b>AgrimensorAM_V1.0.html</b> in una cartella del computer, per esempio in Documenti. '+
+  '<p><b>Modo 1 — file singolo (funziona sempre).</b> Salva il file <b>AgrimensorAM_V1.1.html</b> in una cartella del computer, per esempio in Documenti. '+
   'Fai doppio clic: si apre in Chrome o Edge e funziona anche senza collegamento a internet, perché tutto il programma è dentro quel file. '+
   'Per averlo sul desktop: tasto destro sul file &gt; <i>Invia a</i> &gt; <i>Desktop (crea collegamento)</i>.</p>'+
   '<p><b>Modo 2 — app web installabile (PC, Android e iPad).</b> Nella cartella della versione c\'è la cartella <b>App web</b>: si mette una volta su GitHub Pages '+
-  '(gratis) e da lì si installa come app su ogni dispositivo, anche senza internet. Tutti i passaggi sono nel file <b>Guida solo installazione AgrimensorAM V1.0.pdf</b>.</p>'+
+  '(gratis) e da lì si installa come app su ogni dispositivo, anche senza internet. Tutti i passaggi sono nel file <b>Guida solo installazione AgrimensorAM V1.1.pdf</b>.</p>'+
   '<p><b>Modo 3 — applicazione vera.</b> Apri questa pagina dentro l\'app <b>Claude per Windows</b>: da lì il menu <b>File &gt; Installa come applicazione</b> '+
   'la installa con finestra e icona proprie.</p>'+
   '<p style="color:#9aa3ae">Un programma di installazione .exe si potrebbe fare, ma pesa circa 100 MB, senza un certificato a pagamento Windows lo segnala come sconosciuto '+
@@ -4640,7 +4640,7 @@ function printSheet(r){
   const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tavola</title><style>@page{size:'+W+'mm '+H+'mm;margin:0}'+
     'html,body{margin:0;padding:0;background:#fff}svg{display:block;width:'+W+'mm;height:'+H+'mm}</style></head><body>'+r.svg.replace(/^<svg /,'<svg ')+'</body></html>';
   let done=false;
-  const fail=()=>ui.html('<h3>La finestra di stampa non si apre qui</h3><p>Nella pagina web di Claude la stampa diretta può essere bloccata. Hai due strade: usa il file <b>AgrimensorAM_V1.0.html</b> salvato sul PC (lì la stampa funziona), oppure premi <b>Salva PDF</b> e stampa il PDF.</p>');
+  const fail=()=>ui.html('<h3>La finestra di stampa non si apre qui</h3><p>Nella pagina web di Claude la stampa diretta può essere bloccata. Hai due strade: usa il file <b>AgrimensorAM_V1.1.html</b> salvato sul PC (lì la stampa funziona), oppure premi <b>Salva PDF</b> e stampa il PDF.</p>');
   try{
     const d=f.contentWindow.document; d.open(); d.write(html); d.close();
     setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); done=true; say("Finestra di stampa aperta: scegli la stampante e tieni la scala al 100%"); }catch(e){ fail(); } },250);
@@ -4767,7 +4767,7 @@ async function openDxfNew(){
 }
 function dwgInfo(){
   ui.html('<h3>File DWG</h3><p>Il DWG è un formato chiuso di Autodesk: AgrimensorAM lavora in <b>DXF</b>, che AutoCAD apre e salva senza perdere nulla di quello che disegni qui. '+
-   '<p><b>Il modo più veloce:</b> nella cartella <b>AgrimensorAM_V1.0</b> c\'è il file <b>Convertitore DWG-DXF.bat</b>. Trascina sopra di lui uno o più file: un .dwg diventa .dxf, un .dxf diventa .dwg, nella stessa cartella. Usa il motore di AutoCAD senza aprirlo: quello di AutoCAD oppure quello dentro Analist 2026 (o ODA File Converter, se c\'è). Poi qui fai <b>File &gt; Apri DXF</b>.</p>'+
+   '<p><b>Il modo più veloce:</b> nella cartella <b>AgrimensorAM_V1.1</b> c\'è il file <b>Convertitore DWG-DXF.bat</b>. Trascina sopra di lui uno o più file: un .dwg diventa .dxf, un .dxf diventa .dwg, nella stessa cartella. Usa il motore di AutoCAD senza aprirlo: quello di AutoCAD oppure quello dentro Analist 2026 (o ODA File Converter, se c\'è). Poi qui fai <b>File &gt; Apri DXF</b>.</p>'+
    '<p>Le altre strade:</p><ol>'+
    '<li><b>AutoCAD 2022</b> (consigliata, ce l\'hai già): apri il DWG, menu <b>File &gt; Salva con nome</b>, in basso nella tendina <b>Tipo file</b> scegli <b>AutoCAD 2018 DXF</b> e salva. Poi qui usa <b>File &gt; Apri DXF</b>. Per il ritorno: qui <b>File &gt; Salva come DXF</b>, in AutoCAD apri il DXF e fai Salva con nome in DWG.</li>'+
    '<li><b>ODA File Converter</b>: programma gratuito che converte intere cartelle da DWG a DXF e viceversa. Attenzione: senza iscrizione a ODA è gratuito solo per uso non commerciale, quindi va bene per i lavori privati, non per l\'ufficio.</li>'+
@@ -7556,11 +7556,11 @@ const MENUS=[
   "edit.delete|Cancella|Canc|erase","edit.selall|Seleziona tutto|Ctrl+A|","edit.qsel|Selezione rapida...||qsel","edit.simili|Seleziona simili||","edit.sellayer|Seleziona tutto il layer corrente||","edit.selinv|Inverti selezione||","edit.selnone|Deseleziona|Esc|","-","edit.find|Trova e sostituisci testo...|Ctrl+F|find"]],
  ["Visualizza",["view.regen|Rigenera||",{l:"Zoom",ic:"zoom",i:["view.zwin|Finestra||zwin","view.extents|Tutto|Z|zoom","view.zin|Avanti|+|zin","view.zout|Indietro|-|zout","view.prev|Precedente||zprev"]},"view.pan|Pan||pan","-",
   "view.grid|Griglia: sì / no|F7|","view.ortho|Orto: sì / no|F8|","view.snap|Snap a oggetto: sì / no|F3|","view.polar|Polare: sì / no|F10|","view.lw|Spessori di linea: sì / no||","-",
-  "view.theme|Aspetto e colori...||theme","view.pals|Barre degli strumenti e finestre...||","view.palreset|Rimetti le barre al loro posto||","view.lock|Blocca / sblocca le barre||lockC","-","view.phone|Modalità telefono...||","view.fit|Adatta ora allo schermo||","view.autofit|Adattamento automatico: sì / no||"]],
+  "view.theme|Aspetto e colori...||theme","view.pals|Barre degli strumenti e finestre...||","view.palreset|Rimetti le barre al loro posto||","view.lock|Blocca / sblocca le barre||lockC","-","view.phone|Modalità telefono...||","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione al display||fitdisp","view.autofit|Adattamento automatico: sì / no||"]],
  ["Inserisci",["draw.insert|Blocco...||binsert","draw.sym|Simboli (porte, sanitari, impianti)...||sym","-","file.importdxf|DXF nel disegno...||dxfins","ins.raster|Immagine raster...||imgins","ins.pdf|PDF come disegno...||pdfins","-","topo.import|Rilievo topografico...||timp","topo.pregeopdf|Modulistica Pregeo in PDF...||tpdf"]],
  ["Formato",["fmt.layers|Layer...||lman",{l:"Strumenti layer",ic:"liso",i:["layer.pick|Rendi corrente il layer di un oggetto||lfrom","layer.prev|Layer precedente||lprev","-","layer.iso|Isola layer||liso","layer.uniso|Fine isolamento layer||luniso","layer.off|Spegni il layer di un oggetto||loff","layer.allon|Accendi tutti i layer||lon","layer.lock|Blocca il layer di un oggetto||llock","layer.unlockall|Sblocca tutti i layer||lunl","-","layer.tocur|Sposta oggetti sul layer corrente||ltocur"]},
   "fmt.color|Colore...||colors","fmt.ltypes|Tipo di linea...||ltypes","fmt.ltscale|Scala dei tipi di linea...||","fmt.layer|Proprietà del layer corrente...||","-","fmt.tstyles|Stile di testo...||tstyle","dim.style|Stile di quota...||dimsty","tools.pstyle|Stile punto...||ptsty","-","fmt.texth|Altezza dei testi nuovi...||","fmt.dimh|Altezza delle quote...||","-","fmt.units|Unità...||units"]],
- ["Strumenti",[{l:"Interroga",ic:"dist",i:["meas.dist|Distanza||dist","meas.area|Area e perimetro||area","meas.obj|Area e perimetro di un oggetto||measobj","meas.ang|Angolo||measang","meas.rad|Raggio e diametro||dimrad","meas.id|Coordinate di un punto||idpt"]},"-","edit.qsel|Selezione rapida...||qsel",{l:"Ordine di visualizzazione",ic:"oFront",i:["ord.front|Porta in primo piano||oFront","ord.back|Porta in fondo||oBack","ord.above|Porta sopra un oggetto||oAbove","ord.below|Porta sotto un oggetto||oBelow","-","ord.text|Testi e quote in primo piano||oText","ord.hatch|Tratteggi in fondo||oHatch"]},"mod.group|Raggruppa||group","mod.ungroup|Separa gruppo||ungroup","-","tools.osnap|Impostazioni disegno (snap, orto, griglia)...||snSet","view.cursor|Cursore e selezione...||cursor","tools.rclick|Pulsante destro del mouse...||"]],
+ ["Strumenti",[{l:"Interroga",ic:"dist",i:["meas.dist|Distanza||dist","meas.area|Area e perimetro||area","meas.obj|Area e perimetro di un oggetto||measobj","meas.ang|Angolo||measang","meas.rad|Raggio e diametro||dimrad","meas.id|Coordinate di un punto||idpt"]},"-","edit.qsel|Selezione rapida...||qsel",{l:"Ordine di visualizzazione",ic:"oFront",i:["ord.front|Porta in primo piano||oFront","ord.back|Porta in fondo||oBack","ord.above|Porta sopra un oggetto||oAbove","ord.below|Porta sotto un oggetto||oBelow","-","ord.text|Testi e quote in primo piano||oText","ord.hatch|Tratteggi in fondo||oHatch"]},"mod.group|Raggruppa||group","mod.ungroup|Separa gruppo||ungroup","-","tools.osnap|Impostazioni disegno (snap, orto, griglia)...||snSet","view.cursor|Cursore e selezione...||cursor","tools.rclick|Pulsante destro del mouse...||","-","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione alle dimensioni del display||fitdisp"]],
  ["Disegna",["draw.line|Linea||line","draw.ray|Raggio||ray",{l:"Linea di costruzione",ic:"xline",i:["draw.xline|Per due punti||xline","draw.xlh|Orizzontale||","draw.xlv|Verticale||"]},"draw.mline|Multilinea (muri)...||mline","-","draw.pline|Polilinea||pline","draw.poly|Poligono...||poly","draw.rect|Rettangolo||rect","-",
   {l:"Arco",ic:"arc3",i:["draw.arc3|3 punti||arc3","draw.arcsce|Inizio, centro, fine||arcces","draw.arcces|Centro, inizio, fine||arcces","draw.arcser|Inizio, fine, raggio...||"]},{l:"Cerchio",ic:"circle",i:["draw.circle|Centro, raggio||circle","draw.circd|Centro, diametro||circd","draw.circle2|2 punti||circle2","draw.circ3|3 punti||circ3","draw.circttr|Tangente, tangente, raggio...||circttr"]},"draw.donut|Anello...||donut","draw.spline|Spline||spline",{l:"Ellisse",ic:"ellc",i:["draw.ellc|Centro||ellc","draw.elle|Asse, fine||elle","draw.ella|Arco||ella"]},"-",
   {l:"Blocco",ic:"block",i:["mod.block|Crea...||block","draw.insert|Inserisci...||binsert"]},{l:"Punto",ic:"point",i:["draw.point|Punto||point","draw.divide|Dividi...||divide","draw.measure|Misura...||measure"]},"-","draw.hatch|Tratteggio...||hatch","draw.bound|Contorno||bound","draw.wipe|Copertura||wipe","draw.revcloud|Fumetto di revisione...||revcloud","-","draw.table|Tabella...||table","draw.text|Testo||text","draw.leader|Direttrice||leader","draw.sym|Simboli...||sym"]],
@@ -7605,8 +7605,6 @@ const MENUS=[
 { const I=document.getElementById("pbInfo"), h=document.createElement("span"); h.style.cssText="display:inline-flex;align-items:center;gap:6px"; h.innerHTML='<span class="sep2"></span><span class="pl">Stile testo</span><select id="pbSty" title="Stile di testo: per i testi selezionati oppure per quelli nuovi" style="max-width:112px"></select>'; I.parentNode.insertBefore(h,I);
   document.getElementById("pbSty").onchange=ev=>{ const v=ev.target.value; if(v==="*") return; const L=selEnts().filter(e=>e.type==="text"); if(L.length){ pushUndo(); L.forEach(e=>applyTStyle(e,v)); draw(); renderProps(); say("Stile "+v+" applicato a "+L.length+" testi"); } else { setCurSty(v); say("Stile dei testi nuovi: "+v); } }; }
 
-/* FINE / ANNULLA / ZOOM TUTTO: al centro dello spazio libero, senza finire sotto Input preciso */
-{ const o=layoutDocks; layoutDocks=function(){ o(); const tb=document.getElementById("tbar"), dy=document.getElementById("dyn"), w=document.getElementById("cwrap"); if(!tb||!dy||!w) return; if(document.body.classList.contains("phone")){ tb.style.left=""; tb.style.transform=""; tb.style.right=""; return; } const L=(S.pads&&S.pads.l)||0, R=w.clientWidth-((S.pads&&S.pads.r)||0)-10-dy.offsetWidth-10, W=tb.offsetWidth; tb.style.right="auto"; tb.style.transform="none"; tb.style.left=Math.max(L+8,Math.min(R-W,L+(R-L-W)/2))+"px"; if(R-W<L+8) tb.style.bottom=(((S.pads&&S.pads.b)||0)+20+dy.offsetHeight)+"px"; }; }
 
 /* ---------- tasti ---------- */
 document.addEventListener("keydown",ev=>{ if(/input|textarea|select/i.test(ev.target.tagName)||modal.classList.contains("show")) return; const k=ev.key.toLowerCase();
@@ -7617,13 +7615,229 @@ window.addEventListener("keydown",ev=>{ if(!modal.classList.contains("show")||/i
 
 /* ---------- guida rapida ---------- */
 helpGuide=function(){ const s=(t,b)=>'<p style="margin:9px 0 2px"><b>'+t+'</b></p><p style="margin:0">'+b+'</p>';
-  ui.html('<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'+logoSvg(40,"gd")+'<h3 style="margin:0">Guida rapida</h3></div><p class="note">La guida completa, passo per passo, è il file <b>Guida AgrimensorAM V1.0.pdf</b> nella cartella del programma.</p>'+
+  ui.html('<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'+logoSvg(40,"gd")+'<h3 style="margin:0">Guida rapida</h3></div><p class="note">La guida completa, passo per passo, è il file <b>Guida AgrimensorAM V1.1.pdf</b> nella cartella del programma.</p>'+
   s("La finestra","In alto ci sono i <b>menu</b> nello stesso ordine di AutoCAD. Sotto c'è la barra di layer, colore, tipo di linea, spessore e stile di testo. La barra <b>Disegna</b> è a sinistra, la barra <b>Edita</b> è a destra, le altre sono in alto. Il pannello <b>Topografia</b> è all'estrema destra. La riga in basso ti dice sempre che cosa fare adesso.")+
   s("Disegnare","Clicca un'icona della barra Disegna e poi clicca i punti sulla tavola. Per una misura esatta scrivi il numero e premi <kbd>Invio</kbd>. Il <b>tasto destro</b> finisce il comando, <kbd>Esc</kbd> lo annulla. Il tasto destro senza comandi ripete l'ultimo.")+
   s("Modificare","Clicca prima l'icona (per esempio Sposta), poi gli oggetti, poi il tasto destro: il comando continua da solo. Puoi anche scegliere prima gli oggetti e poi l'icona.")+
   s("Topografia","Nel pannello <b>Topografia</b>, linguetta <b>Libretto</b>: importi i rilievi e la modulistica di Pregeo in PDF, unisci più file in un TXT unico ed esporti il file .dat per Pregeo.")+
   s("Salvare","Menu <b>File › Salva disegno</b>: il file .cad2d contiene tutto. Per AutoCAD usa <b>File › Salva come DXF</b>.")); };
 
+/* ============================================================
+   AgrimensorAM — BARRE: posizione decisa dall'utente, come AutoCAD classico
+   Ogni barra agganciata ricorda lato (dock), riga o colonna (row, 0 = bordo esterno)
+   e distanza dall'inizio della riga (pos). Il pannello Topografia e fisso a destra:
+   tutto il resto usa solo lo spazio alla sua sinistra.
+   ============================================================ */
+{ const st=document.createElement("style"); st.textContent=`
+  #cwrap{background:var(--bar2)} #cv{background:var(--cvbg)}
+  body.light #cwrap{background:#d3dae2}
+  #pal-topo2{z-index:30} #pal-topo2 .palh{cursor:default} #pal-topo2.min .palh{cursor:pointer}
+  .pal:not(.docked){z-index:22} .pal.drg{z-index:28;opacity:.8;box-shadow:0 8px 22px #000a!important}
+  #dockhint{z-index:29;background:color-mix(in srgb,var(--acc) 30%,transparent);border:2px solid var(--acc)}
+  .pal:not(.docked):not(.named):not(.pane) .palb{grid-template-columns:repeat(var(--cols,4),var(--bs))}
+  .tbtn{width:var(--bs);height:var(--bs)} .tbtn svg{width:calc(var(--bs)*.74);height:calc(var(--bs)*.74)}
+  .pal.dk-left:not(.pane) .palb,.pal.dk-right:not(.pane) .palb{grid-template-columns:var(--bs)} .pal.dk-top .palb,.pal.dk-bottom .palb{grid-template-rows:var(--bs)}
+  .tsep{width:calc(var(--bs) - 6px)} .pal.dk-top .tsep,.pal.dk-bottom .tsep{width:1px;height:calc(var(--bs) - 6px)}
+  #pbar .pbtn2 svg{stroke:var(--i1)} #pbar .pbtn2 svg .a{stroke:var(--iy)}
+  #pbar .pbtn,#pbar .pbtn2{width:clamp(23px,var(--bs),34px);height:clamp(23px,var(--bs),34px);min-height:0} #pbar .pbtn svg,#pbar .pbtn2 svg{width:clamp(17px,calc(var(--bs)*.75),25px);height:clamp(17px,calc(var(--bs)*.75),25px)}
+  #topoP .tb svg{width:clamp(17px,calc(var(--bs)*.74),28px);height:clamp(17px,calc(var(--bs)*.74),28px);flex-basis:auto}
+  body:not(.phone) #pbLock{position:sticky;right:0;flex:0 0 auto;background:var(--bar2)} body:not(.phone) #pbFit{position:sticky;right:clamp(27px,calc(var(--bs) + 4px),38px);flex:0 0 auto;margin-left:auto;background:var(--bar2)}
+  body.icL #topoP .tb{padding:6px 6px} body.icL #topoP{font-size:13px}
+  .icsz{display:grid;grid-template-columns:18px 1fr 52px;align-items:center;gap:8px;padding:3px 0;cursor:pointer} .icsz i{display:grid;place-items:center;height:42px} .icsz i svg{stroke-width:1.5}
+  .pal.mr .tsep{display:none!important}
+  .palg{display:none} .pal:not(.docked):not(.named):not(.pane) .palg{display:block;position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--ink2) 50%,var(--ink2) 62%,transparent 62%,transparent 75%,var(--ink2) 75%,var(--ink2) 87%,transparent 87%)}
+  .pal:not(.docked):not(.pane) .palb{padding-right:12px}
+  body.barlock .palg{display:none!important}
+  @media (pointer:coarse){ body.icS:not(.phone) #menubar{height:32px} body.icS:not(.phone) #menubar .menu>button{padding:6px 8px} body.icS:not(.phone) #topoP .tb{padding:4px 6px} body.icS:not(.phone) #topoP label.ck{padding:3px 10px} body.icS:not(.phone) #pbar select{min-height:27px} .pal:not(.pane).dk-left .palh,.pal:not(.pane).dk-right .palh{height:17px} .pal.dk-top .palh,.pal.dk-bottom .palh{width:17px} .palg{width:20px!important;height:20px!important} .pal:not(.docked) .palh{height:24px} .pal:not(.docked):not(.pane) .palb{padding-right:20px} }
+`; document.body.appendChild(st); /* dopo tutti gli altri stili: a parita vince questo */ }
+
+const DK={s:null,drag:null,FR:0,W:0,H:0};
+const dkEl=id=>document.getElementById("pal-"+id), dkHor=s=>s==="top"||s==="bottom", dkWin=id=>WINS.find(w=>w.id===id);
+
+/* forma della barra (orizzontale, verticale o libera) e sue misure */
+function dkShape(e,pl,side){
+  e.classList.remove("docked","dk-top","dk-bottom","dk-left","dk-right","mr"); if(side) e.classList.add("docked","dk-"+side);
+  const b=e.querySelector(".palb"); if(b&&!pl.pane){ b.style.gridTemplateColumns=""; b.style.gridTemplateRows=""; }
+}
+function dkSize(e,pl,side,L){
+  const h=dkHor(side), c=e._dk, len=()=>h?e.offsetWidth:e.offsetHeight;
+  if(c&&!pl.pane&&S.palIcons&&c.side===side&&c.L===L&&c.len) return c;
+  dkShape(e,pl,side);
+  const b=e.querySelector(".palb");
+  if(pl.pane){ if(b){ const t=b.scrollTop; b.style.maxHeight=(pl.h||220)+"px"; b.scrollTop=t; } }
+  else if(S.palIcons&&b){ const t=b.querySelector(".tbtn"), u=t?t.offsetWidth:27;
+    /* barra più lunga dello spazio: i pulsanti vanno su due o più file */
+    for(let k=2;k<=8&&len()>L;k++){ e.classList.add("mr"); b.style[h?"gridTemplateRows":"gridTemplateColumns"]="repeat("+k+","+u+"px)"; } }
+  return e._dk={side,L,len:len(),th:h?e.offsetHeight:e.offsetWidth};
+}
+/* in una riga: ognuna sta dove e stata messa; se due si toccano si spostano il minimo */
+function dkPush(it,L){
+  let q=0; it.forEach(i=>{ i.pos=Math.max(i.pos,q); q=i.pos+i.len; });
+  q=L; for(let k=it.length-1;k>=0;k--){ it[k].pos=Math.max(0,Math.min(it[k].pos,q-it[k].len)); q=it[k].pos; }
+}
+function dkShrink(it,L){ /* finestre in colonna: se non ci stanno accorcio la più alta */
+  let over=it.reduce((s,i)=>s+i.len,0)-L;
+  it.slice().sort((a,b)=>b.len-a.len).forEach(i=>{ if(over<=0) return; const e=dkEl(i.id), b=e.querySelector(".palb"), h=b?b.offsetHeight:0, d=Math.min(over,h-70); if(d<=0) return;
+    const t=b.scrollTop; b.style.maxHeight=(h-d)+"px"; b.scrollTop=t; const n=e.offsetHeight; over-=i.len-n; i.len=n; });
+  let q=0; it.forEach(i=>{ i.pos=q; q+=i.len; });
+}
+function dkLines(side,L){
+  const all=WINS.filter(p=>{ const s=PALSTATE[p.id]; return !p.full&&s&&!s.hid&&s.dock===side&&dkEl(p.id); }), fixed=p=>PALSTATE[p.id].row!==undefined&&PALSTATE[p.id].row!==null;
+  const mk=p=>{ const z=dkSize(dkEl(p.id),p,side,L); return {id:p.id,pane:!!p.pane,len:z.len,th:z.th,pos:PALSTATE[p.id].pos||0}; };
+  const m=new Map(); all.filter(fixed).forEach(p=>{ const k=PALSTATE[p.id].row*4+(p.pane?0:1); if(!m.has(k)) m.set(k,[]); m.get(k).push(mk(p)); });
+  let lines=[...m.keys()].sort((a,b)=>a-b).map(k=>({pane:m.get(k)[0].pane,items:m.get(k).sort((a,b)=>a.pos-b.pos)}));
+  const old=lines.length, ordOf=p=>{ const o=PALSTATE[p.id].ord; return o===undefined||o===null?1e9+WINS.indexOf(p):o; };
+  const aut=all.filter(p=>!fixed(p)).sort((a,b)=>((b.pane?1:0)-(a.pane?1:0))||ordOf(a)-ordOf(b));
+  aut.forEach(p=>{ const i=mk(p), end=l=>l.items.reduce((s,x)=>Math.max(s,x.pos+x.len),0);
+    const c=lines.filter(l=>l.pane===i.pane); let l=i.pane?c[0]:(old?c.find(x=>end(x)+i.len<=L):c[c.length-1]); if(l&&!i.pane&&end(l)+i.len>L) l=null;
+    if(l){ i.pos=end(l); l.items.push(i); } else { i.pos=0; lines.push({pane:i.pane,items:[i]}); } });
+  const out=[]; lines.forEach(l=>{
+    if(l.pane){ dkShrink(l.items,L); out.push(l); return; }
+    /* finestra del programma troppo stretta: quello che non entra va nella riga dopo */
+    let rest=l.items; while(rest.length){ let n=0,s=0; while(n<rest.length&&(n===0||s+rest[n].len<=L)){ s+=rest[n].len; n++; }
+      const a=rest.slice(0,n); rest=rest.slice(n); if(out.length&&a!==l.items&&n&&a[0]!==l.items[0]){ let q=0; a.forEach(i=>{ i.pos=q; q+=i.len; }); } dkPush(a,L); out.push({pane:false,items:a}); } });
+  let q=0; out.forEach(l=>{ l.a=q; q+=Math.max(...l.items.map(i=>i.th)); l.b=q; });
+  return {lines:out,pad:q,L};
+}
+{ const phoneLayout=layoutDocks;
+  layoutDocks=function(){
+    const wrap=document.getElementById("cwrap"); if(!wrap||DK.drag) return;
+    const br=wrap.getBoundingClientRect(), W0=br.width, H0=br.height; if(!W0||!H0) return;
+    const tb=document.getElementById("tbar"), dy=document.getElementById("dyn");
+    if(document.body.classList.contains("phone")){ phoneLayout(); if(tb){ tb.style.left=""; tb.style.transform=""; tb.style.right=""; } return; }
+    /* Topografia: sempre a destra, a tutta altezza */
+    let TW=0; WINS.filter(p=>p.full).forEach(p=>{ const e=dkEl(p.id), s=PALSTATE[p.id]; if(!e||!s) return; s.dock="right"; e.classList.add("docked","dk-right"); if(s.hid) return; e.style.height=H0+"px"; e.style.top="0px"; TW=e.offsetWidth; e.style.left=(W0-TW)+"px"; });
+    const FR=W0-TW, s={}; s.top=dkLines("top",FR); s.bottom=dkLines("bottom",FR); const V=Math.max(60,H0-s.top.pad-s.bottom.pad); s.left=dkLines("left",V); s.right=dkLines("right",V);
+    DK.s=s; DK.FR=FR; DK.W=W0; DK.H=H0;
+    Object.keys(s).forEach(k=>s[k].lines.forEach(l=>l.items.forEach(i=>{ const e=dkEl(i.id), r=dkRect(k,l.a,i.th,i.pos,i.len); e.style.left=r.x+"px"; e.style.top=r.y+"px"; })));
+    const P={l:s.left.pad,r:s.right.pad+TW,t:s.top.pad,b:s.bottom.pad}, c=document.getElementById("cv");
+    c.style.left=P.l+"px"; c.style.top=P.t+"px"; c.style.width=Math.max(50,W0-P.l-P.r)+"px"; c.style.height=Math.max(50,H0-P.t-P.b)+"px";
+    S.pads=P;
+    /* FINE / ANNULLA / ZOOM TUTTO: al centro dello spazio libero, senza finire sotto Input preciso */
+    if(tb&&dy){ dy.style.bottom=(P.b+10)+"px"; dy.style.right=(P.r+10)+"px"; tb.style.bottom=(P.b+10)+"px";
+      const R=W0-P.r-20-dy.offsetWidth, w=tb.offsetWidth; tb.style.right="auto"; tb.style.transform="none"; tb.style.left=Math.max(P.l+8,Math.min(R-w,P.l+(R-P.l-w)/2))+"px"; if(R-w<P.l+8) tb.style.bottom=(P.b+20+dy.offsetHeight)+"px"; }
+  }; }
+/* da (lato, distanza dal bordo, spessore, posizione, lunghezza) a rettangolo sullo schermo */
+function dkRect(k,a,th,pos,len){ const t=DK.s?DK.s.top.pad:0; return k==="top"?{x:pos,y:a,w:len,h:th}:k==="bottom"?{x:pos,y:DK.H-a-th,w:len,h:th}:k==="left"?{x:a,y:t+pos,w:th,h:len}:{x:DK.FR-a-th,y:t+pos,w:th,h:len}; }
+/* le barre libere restano tutte visibili e mai sotto Topografia (la posizione scelta resta in memoria) */
+clampPals=function(){ if(DK.drag||document.body.classList.contains("phone")) return; const w=document.getElementById("cwrap").getBoundingClientRect(); if(!w.height) return;
+  WINS.forEach(p=>{ const s=PALSTATE[p.id], e=dkEl(p.id); if(!e||!s||s.dock||s.hid||p.full) return; e.style.left=Math.max(0,Math.min(s.x||0,(DK.FR||w.width)-e.offsetWidth))+"px"; e.style.top=Math.max(0,Math.min(s.y||0,w.height-e.offsetHeight))+"px"; }); };
+palsOverflow=function(){ return false; };
+palFloat=function(){ WINS.forEach(p=>{ if(p.full) return; const s=PALSTATE[p.id]; s.dock=null; delete s.row; delete s.pos; }); S.palUser=true; };
+{ const o=autoLayoutPals; autoLayoutPals=function(){ o(); clampPals(); }; }
+
+/* scrive nello stato la disposizione che si vede: da qui in poi niente si muove da solo */
+function dkFix(){ if(!DK.s||document.body.classList.contains("phone")) return; S.palUser=true;
+  Object.keys(DK.s).forEach(k=>{ const G=DK.s[k].lines, n=G.length, R=G.map(l=>{ const v=[...new Set(l.items.map(i=>PALSTATE[i.id].row))]; return v.length===1&&v[0]!=null?v[0]+(l.pane?"p":"b"):null; });
+    /* chi ha già un posto scelto lo tiene, anche se adesso lo spazio e più corto */
+    G.forEach((l,r)=>{ const keep=R[r]!==null&&R.filter(x=>x===R[r]).length===1; l.items.forEach(i=>{ const s=PALSTATE[i.id]; if(s.dock!==k) return; s.row=r; if(!keep) s.pos=Math.round(i.pos); }); });
+    WINS.forEach(p=>{ const s=PALSTATE[p.id]; if(s&&s.hid&&s.dock===k&&s.row>n) s.row=n; }); }); }
+
+/* dove finirebbe la barra se la lascio adesso */
+function dkTarget(D,cx,cy){
+  const s=DK.s, P={top:cy,bottom:DK.H-cy,left:cx,right:DK.FR-cx}, q=k=>P[k]-s[k].pad; let k=null;
+  if(!D.pl.pane){ if(q("top")<8) k="top"; else if(q("bottom")<8) k="bottom"; }
+  if(!k){ if(q("left")<18&&q("left")<=q("right")) k="left"; else if(q("right")<18) k="right"; }
+  if(!k&&!D.pl.pane){ if(q("top")<18) k="top"; else if(q("bottom")<18) k="bottom"; }
+  if(!k) return null;
+  const L=s[k].L, z=D.size(k), h=dkHor(k), G=s[k].lines, p=P[k], want0=h?cx-D.gx(true):cy-D.gy(false)-s.top.pad;
+  const oth=l=>l.items.filter(i=>i.id!==D.id), empty=l=>!oth(l).length; let i=G.findIndex(l=>p<l.b), nw=false;
+  if(i<0){ if(G.length&&empty(G[G.length-1])) i=G.length-1; else { i=G.length; nw=true; } }
+  else { const l=G[i], t=p-l.a, u=l.b-p;
+    if(!empty(l)){ if(l.pane!==!!D.pl.pane){ nw=true; if(t>=(l.b-l.a)/2) i++; } else if(!D.pl.pane){ if(p>=0&&t<5){ nw=true; } else if(u<5){ nw=true; i++; } } } }
+  if(!nw&&!D.pl.pane&&oth(G[i]).reduce((a,x)=>a+x.len,0)+z.len>L){ nw=true; i++; }
+  let want=Math.max(0,Math.min(want0,L-z.len));
+  if(nw){ if(want<12) want=0; else if(L-z.len-want<12) want=L-z.len; const a=i<G.length?G[i].a:s[k].pad; return {k,nw,i,pos:want,rect:dkRect(k,a,z.th,want,z.len)}; }
+  const O=oth(G[i]).map(x=>({id:x.id,len:x.len,pos:x.pos})), l=G[i], me={id:D.id,len:z.len,pos:want};
+  if(D.pl.pane){ const at=cy-s.top.pad; let n=O.findIndex(x=>x.pos+x.len/2>at); if(n<0) n=O.length; O.splice(n,0,me); let w=0; O.forEach(x=>{ x.pos=w; w+=x.len; }); }
+  else { let best=11; [0,L-z.len].concat(...O.map(x=>[x.pos+x.len,x.pos-z.len])).forEach(v=>{ if(v>=0&&v<=L-z.len&&Math.abs(v-want)<best){ best=Math.abs(v-want); me.pos=v; } });
+    const c=me.pos+me.len/2; let n=O.findIndex(x=>x.pos+x.len/2>c); if(n<0) n=O.length; O.splice(n,0,me);
+    for(let j=n-1;j>=0;j--) O[j].pos=Math.min(O[j].pos,O[j+1].pos-O[j].len); dkPush(O,L); }
+  return {k,nw:false,i,list:O,pos:me.pos,rect:dkRect(k,l.a,D.pl.pane?z.th:Math.max(z.th,empty(l)?0:l.b-l.a),me.pos,z.len)};
+}
+palDrag=function(ev){
+  if(ev.target.tagName==="BUTTON"||ev.button>0) return;
+  const pal=ev.currentTarget.parentElement, id=pal.id.replace("pal-",""), pl=dkWin(id), st=PALSTATE[id]; if(!pl||!st) return;
+  if(pl.full){ if(!st.min) say("Il pannello Topografia è fisso: le barre si mettono accanto, mai dietro"); return; }
+  if(S.lockBars){ say("Barre bloccate: per spostarle premi il lucchetto in alto a destra"); return; }
+  const br=document.getElementById("cwrap").getBoundingClientRect(), r=pal.getBoundingClientRect(), ox=ev.clientX-r.left, oy=ev.clientY-r.top, X0=ev.clientX, Y0=ev.clientY;
+  let on=false, shp=st.dock||null, c=null; const Z={};
+  const D={id,pl,gx:h=>h?Math.min(ox,8):Math.min(ox,Math.max(8,pal.offsetWidth-8)),gy:h=>h?Math.min(oy,22):Math.min(oy,9),size:k=>Z[k]||(shp=k,Z[k]=dkSize(pal,pl,k,DK.s[k].L))};
+  const shape=k=>{ if(k===shp) return; shp=k; if(k) dkSize(pal,pl,k,DK.s[k].L); else { pal._dk=null; dkShape(pal,pl,null); } };
+  const hint=document.getElementById("dockhint");
+  const mv=e=>{ if(e.pointerId!==ev.pointerId) return;
+    if(!on){ if(Math.hypot(e.clientX-X0,e.clientY-Y0)<5) return; on=true; dkFix(); DK.drag=id; pal.classList.add("drg"); document.body.style.userSelect="none"; }
+    const cx=e.clientX-br.left, cy=e.clientY-br.top; c=e.ctrlKey?null:dkTarget(D,cx,cy); shape(c?c.k:null);
+    const h=!!shp&&dkHor(shp); st.x=Math.max(0,Math.min(cx-D.gx(h),DK.FR-pal.offsetWidth)); st.y=Math.max(0,Math.min(cy-D.gy(h),DK.H-pal.offsetHeight)); pal.style.left=st.x+"px"; pal.style.top=st.y+"px";
+    if(c){ hint.style.display="block"; hint.style.left=c.rect.x+"px"; hint.style.top=c.rect.y+"px"; hint.style.width=c.rect.w+"px"; hint.style.height=c.rect.h+"px"; } else hint.style.display="none"; };
+  const end=ok=>{ document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",no); window.removeEventListener("keydown",esc,true); hint.style.display="none"; document.body.style.userSelect=""; if(!on) return;
+    DK.drag=null;
+    if(ok){ if(c){ st.dock=c.k; if(c.nw){ st.row=c.i-.5; st.pos=Math.round(c.pos); } else c.list.forEach(x=>{ PALSTATE[x.id].row=c.i; PALSTATE[x.id].pos=Math.round(x.pos); }); } else { st.dock=null; delete st.row; delete st.pos; } }
+    buildPals(); resize(); dkFix(); saveCfg(); promptNow(); };
+  const up=e=>{ if(e.pointerId===ev.pointerId){ mv(e); end(true); } }, no=()=>end(false), esc=e=>{ if(e.key==="Escape"&&on){ e.preventDefault(); e.stopImmediatePropagation(); end(false); } };
+  document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up); document.addEventListener("pointercancel",no); window.addEventListener("keydown",esc,true);
+  ev.preventDefault();
+};
+/* barre libere: l'angolo in basso a destra cambia la forma (una fila, due file, colonna) */
+function dkCols(p){ const n=(p.items||[]).filter(b=>!b.sep).length; return Math.max(1,Math.min(n,PALSTATE[p.id].cols||Math.min(n,12))); }
+function palResize(ev){ if(S.lockBars) return; ev.preventDefault(); ev.stopPropagation(); const e=ev.currentTarget.parentElement, id=e.id.replace("pal-",""), p=dkWin(id), n=p.items.filter(b=>!b.sep).length, u=e.querySelector(".tbtn").offsetWidth+1;
+  const mv=x=>{ const w=x.clientX-e.getBoundingClientRect().left-14; PALSTATE[id].cols=Math.max(1,Math.min(n,Math.round(w/u))); e.style.setProperty("--cols",dkCols(p)); }, up=()=>{ document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",up); S.palUser=true; clampPals(); saveCfg(); };
+  document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up); document.addEventListener("pointercancel",up); }
+{ const o=buildPals; buildPals=function(){ o(); WINS.forEach(p=>{ const e=dkEl(p.id); if(!e) return;
+    if(p.items){ e.style.setProperty("--cols",dkCols(p)); const g=document.createElement("div"); g.className="palg"; g.title="Trascina per cambiare la forma della barra"; g.addEventListener("pointerdown",palResize); e.appendChild(g);
+      e.addEventListener("contextmenu",ev=>{ ev.preventDefault(); ev.stopPropagation(); palsDialog(); }); }
+    const h=e.querySelector(".palh"); if(h) h.title=p.full?"":"Trascina per spostare";
+    const x=e.querySelector("[data-cls]"); if(x){ const f=x.onclick; x.onclick=ev=>{ if(!S.lockBars) dkFix(); f(ev); }; }
+    const m=e.querySelector("[data-min]"); if(m){ const f=m.onclick; m.onclick=ev=>{ dkFix(); f(ev); }; } }); }; }
+{ const o=palsDialog; palsDialog=function(){ o(); mbox.querySelectorAll("[data-pv]").forEach(c=>{ const f=c.onchange; c.onchange=ev=>{ dkFix(); f(ev); }; }); mbox.querySelector("#pIco").onchange=e=>{ S.palIcons=e.target.checked; buildPals(); resize(); saveCfg(); }; }; }
+
+/* ogni tipo di schermo ricorda la sua disposizione (PC, tablet dritto, tablet girato) */
+{ const o=fitScreen, G=k=>k==="M"?"L":k; fitScreen=function(force){ const k=fitClass(), was=S.fitDone; S.lays=S.lays||{};
+    if(force||!was||was===k||S.autoFit===false||S.lockBars||!S.palUser) return o(force);
+    const lock=S.lockBars; S.lockBars=true; o(false); S.lockBars=lock;   /* solo le larghezze delle finestre */
+    S.fitDone=k; if(G(was)===G(k)) return true;
+    S.lays[G(was)]=Object.assign(JSON.parse(JSON.stringify(PALSTATE)),{_px:S.posPx}); const l=S.lays[G(k)];
+    if(l){ Object.keys(l).forEach(i=>{ if(PALSTATE[i]) PALSTATE[i]=l[i]; }); S.posPx=l._px; delete S.lays[G(k)]; return true; }
+    return o(true); }; }
+{ const o=cfgObj; cfgObj=function(){ const r=o(); r.lays=S.lays||{}; r.palUser=!!S.palUser; return r; }; }
+{ const o=applyCfgObj; applyCfgObj=function(c){ o(c); if(c&&c.lays) S.lays=c.lays; if(c) S.palUser=!!c.palUser; WINS.forEach(p=>{ if(p.full&&PALSTATE[p.id]) PALSTATE[p.id].dock="right"; }); }; }
+{ const o=palDefaults; palDefaults=function(){ o(); S.palUser=false; }; }
+
+/* ---------- dimensione delle icone: a mano oppure calcolata sullo schermo ---------- */
+IC.icosz='<path d="M3 15h6v6H3z"/><path class="b2" d="M11 3h10v10H11z"/><path class="t" d="M6 11V7h3M18 16v3h-5"/>'; IC.fitdisp='<rect x="2.5" y="4" width="19" height="13" rx="1"/><path d="M9 21h6M12 17v4"/><path class="b2" d="M6 9.5V7h2.5M18 11.5V14h-2.5M15.5 7H18v2.5M8.5 14H6v-2.5"/>';
+S.ico="auto"; let ICPX=0;
+const dkTouch=()=>matchMedia("(pointer:coarse)").matches;
+function icoAuto(){ /* la misura più grande con cui le barre stanno nello schermo: poche righe in alto, una sola colonna di lato */
+  const c=dkTouch(), H=innerHeight-(c?124:110), t=PALSTATE.topo2, FR=innerWidth-(t&&t.hid?0:t&&t.min?24:parseInt(getComputedStyle(document.documentElement).getPropertyValue("--topoW"))||200), hd=c?20:14;
+  const len=(p,s)=>p.items.reduce((a,b)=>a+(b.sep?6:s+1),hd), vis=PALS.filter(p=>PALSTATE[p.id]&&!PALSTATE[p.id].hid), top=vis.filter(p=>p.dock==="top"), lat=vis.filter(p=>p.dock!=="top"), min=c?24:20;
+  for(let s=c?30:innerHeight>=1250?32:27;s>min;s--){ let r=1,x=0; top.forEach(p=>{ const l=len(p,s); if(x&&x+l>FR){ r++; x=0; } x+=l; }); const T=r*(s+4); if(T<=H*.22&&lat.every(p=>len(p,s)<=H-T)) return s; }
+  return min; }
+/* cambiando misura le barre attaccate restano attaccate e gli spazi vuoti cambiano in proporzione */
+function icoMove(a,b){ if(!a||a===b) return; const hd=dkTouch()?20:14, len=(p,s)=>p.items.reduce((x,i)=>x+(i.sep?6:s+1),hd), m={};
+  PALS.forEach(p=>{ const s=PALSTATE[p.id]; if(s&&s.dock&&s.row!=null&&!s.hid) (m[s.dock+s.row]=m[s.dock+s.row]||[]).push(p); });
+  Object.keys(m).forEach(k=>{ let e0=0,e1=0; m[k].sort((x,y)=>PALSTATE[x.id].pos-PALSTATE[y.id].pos).forEach(p=>{ const s=PALSTATE[p.id], g=s.pos-e0; e0=Math.max(e0,s.pos)+len(p,a); s.pos=e1+(g>5?g*b/a:0); e1=s.pos+len(p,b); }); }); }
+function icoApply(){ const v=S.ico==="auto"||!(+S.ico)?icoAuto():Math.max(18,Math.min(48,+S.ico)); document.body.classList.toggle("icS",v<=29); document.body.classList.toggle("icL",v>=33); icoMove(S.posPx,v); S.posPx=v; if(v===ICPX) return false; ICPX=v; document.documentElement.style.setProperty("--bs",v+"px"); return true; }
+function icoRedo(){ icoApply(); buildPals(); layoutDocks(); resize(); }
+{ const o=fitScreen; fitScreen=function(f){ const r=o(f); return icoApply()||r; }; }
+{ const o=cfgObj; cfgObj=function(){ const r=o(); r.ico=S.ico; r.posPx=S.posPx; return r; }; }
+{ const o=applyCfgObj; applyCfgObj=function(c){ o(c); if(c){ if(c.ico) S.ico=c.ico; S.posPx=c.posPx||0; } icoApply(); }; }
+function icoDialog(){
+  const was=S.ico, st0=JSON.stringify(PALSTATE), px0=S.posPx, A=icoAuto(), OPT=[["auto","<b>Automatica</b>: adatta al display (consigliata)",A],[22,"<b>Piccole</b>",22],[27,"<b>Medie</b>",27],[34,"<b>Grandi</b>",34],[42,"<b>Molto grandi</b>",42]];
+  mbox.innerHTML='<h3>Dimensione delle icone</h3><p>Scegli una misura: le barre cambiano subito, così vedi il risultato. Le barre restano dove le hai messe.</p>'+
+    OPT.map(o=>'<label class="icsz"><input type="radio" name="ics" value="'+o[0]+'"><span>'+o[1]+'</span><i>'+svgIc("circle")+'</i></label>').join("")+
+    '<div class="prow" style="margin-top:8px"><label>Misura a mano</label><input type="range" id="icR" min="18" max="48" step="1"><b id="icV" style="width:52px;text-align:right"></b></div>'+
+    '<div class="mbtns"><button id="mfit">Adatta al display</button><button id="mc">Annulla</button><button class="pri" id="mo">OK</button></div>';
+  mbox.querySelectorAll(".icsz i svg").forEach((s,i)=>{ s.style.width=s.style.height=Math.round(OPT[i][2]*.74)+"px"; });
+  const show=()=>{ mbox.querySelectorAll('[name="ics"]').forEach(r=>r.checked=r.value===String(S.ico)); mbox.querySelector("#icR").value=ICPX; mbox.querySelector("#icV").textContent=ICPX+" px"; }, back=()=>{ const o=JSON.parse(st0); Object.keys(o).forEach(i=>PALSTATE[i]=o[i]); S.posPx=px0; }, set=v=>{ back(); S.ico=v; icoRedo(); show(); };
+  mbox.querySelectorAll('[name="ics"]').forEach(r=>r.onchange=()=>set(r.value==="auto"?"auto":+r.value));
+  mbox.querySelector("#icR").oninput=e=>set(+e.target.value); mbox.querySelector("#mfit").onclick=()=>set("auto");
+  mbox.querySelector("#mc").onclick=()=>{ back(); S.ico=was; icoRedo(); ui.close(); }; mbox.querySelector("#mo").onclick=()=>{ saveCfg(); ui.close(); say("Dimensione delle icone: "+(S.ico==="auto"?"automatica, ":"")+ICPX+" px"); };
+  show(); modal.classList.add("show");
+}
+{ const o=cmd; cmd=async function(c){ if(c==="view.icons") return icoDialog();
+    if(c==="view.fit"){ S.ico="auto"; if(!S.palUser) fitScreen(true); icoRedo(); zoomExtents(); saveCfg(); return say("Visualizzazione adattata al display: icone da "+ICPX+" px"); }
+    return o.apply(this,arguments); }; }
+{ const l=document.getElementById("pbLock"), n=document.createElement("button"); n.className="pbtn2"; n.id="pbFit"; n.title="Adatta visualizzazione alle dimensioni del display"; n.innerHTML=svgIc("fitdisp"); n.onclick=()=>cmd("view.fit"); l.parentNode.insertBefore(n,l); }
 /* ---------- avvio ---------- */
 function boot(st){
   tpLoad(); palDefaults(); loadCfg(); fitScreen(false); buildPals(); renderSnap(); applyPhone();
