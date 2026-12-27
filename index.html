@@ -16,7 +16,7 @@
 <style>
   :root{
     --bg:#1b2129; --panel:#2b3340; --panel2:#323b49; --line:#465164; --inp:#1a2028; --inp2:#222934; --bar1:#3a4454; --bar2:#313a48;
-    --ink:#eef2f6; --ink2:#aab5c3; --acc:#4fa8ff; --acc2:#7fd4ff; --warn:#ffb54d; --i1:#e2e8ef; --ib:#55b6ff; --ir:#ff6b5e; --iy:#ffcf40; --ig:#5fd68c; --im:#f3a2c8;
+    --ink:#eef2f6; --ink2:#aab5c3; --acc:#4fa8ff; --acc2:#7fd4ff; --warn:#ffb54d; --i1:#f5f9fd; --ib:#2ba6ff; --ir:#ff4433; --iy:#ffd000; --ig:#2fe872; --im:#f3a2c8;
     --cvbg:#212830; --grid:#2a2e34; --grid2:#363b43; --axis:#4a5560;
   }
   *{box-sizing:border-box}
@@ -436,7 +436,12 @@
 "use strict";
 const CADVER="V1.1 del 27/12/2026", APPN="AgrimensorAM";
 /* colori della tavola (sfondo, griglia, mirino): si cambiano da Visualizza > Aspetto e colori */
-let CVT={bg:"#212830",g1:"#28303a",g2:"#323c48",cross:"#c9d1da",box:"#e6ebf0",ucs:"#cfd5dc",light:false};
+let CVT={bg:"#212830",g1:"#28303a",g2:"#323c48",cross:"#c9d1da",box:"#e6ebf0",ucs:"#cfd5dc",light:false,pv:"#ffe14d",sn:"#3dff6e",sel:"#00e5ff"};
+/* i colori salvati nel disegno non cambiano: qui scelgo solo come si vedono sullo schermo */
+const VIV={"#e8e8e8":"#ffffff","#ff4d4d":"#ff0000","#ff3b30":"#ff0000","#ffd93d":"#ffff00","#4ddb6b":"#00ff00","#30d5e8":"#00ffff","#5b8cff":"#3f80ff","#e879f9":"#ff00ff","#ff4dff":"#ff00ff","#8a8f98":"#9a9a9a","#ff9b3d":"#ff7f00","#38bdf8":"#00bfff","#9ae64c":"#80ff00","#c8b6ff":"#b080ff"};
+const VIL={"#e8e8e8":"#000000","#c8c8c8":"#606060","#ffffff":"#000000","#ff4d4d":"#e60000","#ff3b30":"#e60000","#ffd93d":"#b88a00","#4ddb6b":"#009c1f","#30d5e8":"#0092b8","#5b8cff":"#0033ff","#e879f9":"#d000d0","#ff4dff":"#d000d0","#8a8f98":"#6a6a6a","#ff9b3d":"#e06a00","#38bdf8":"#0080e0","#9ae64c":"#4f9a00","#c8b6ff":"#7a45f0"};
+const scrMemo=new Map();
+function scrCol(c,light){ const h=String(c||"").toLowerCase(), k=(light?"L":"D")+h; let r=scrMemo.get(k); if(r) return r; r=(light?VIL:VIV)[h]; if(!r){ r=c; if(/^#[0-9a-f]{6}$/.test(h)){ const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)), mx=Math.max(...v), mn=Math.min(...v), lum=(v[0]*.3+v[1]*.59+v[2]*.11)/255, H=q=>"#"+v.map(x=>Math.round(Math.min(255,x*q)).toString(16).padStart(2,"0")).join(""); if(light){ if(lum>.6) r=H(.5/lum); } else if(mx<48&&mx-mn<24) r="#ffffff"; else if(mx<140) r=H(140/mx); } } if(scrMemo.size>4000) scrMemo.clear(); scrMemo.set(k,r); return r; }
 const ENTTOOLS=new Set(["select","offset","trim","extend","fillet","chamfer","matchprop","hobj"]);
 const LTTYPES=["line","pline","circle","arc","ellipse","spline","xline","leader"];
 const colFind=h=>PALETTE.find(x=>x.hex===h)||{hex:h,aci:hexAci(h),nm:"Colore "+hexAci(h)};
@@ -813,11 +818,11 @@ function gripDown(){
 function drawGripPreview(){
   const G=S.extra.grip; if(!G) return; const e=S.ents.find(x=>x.id===G.id); if(!e) return;
   const c=cloneEnt(e); gripApply(c,G.k,effPoint(),G.base);
-  ctx.save(); ctx.globalAlpha=.85; ctx.setLineDash([6,4]); drawEnt(c,"#ffd93d",1.5); ctx.restore();
+  ctx.save(); ctx.globalAlpha=.85; ctx.setLineDash([6,4]); drawEnt(c,CVT.pv,1.5); ctx.restore();
   const a=w2s(G.base.x,G.base.y); ctx.save(); ctx.fillStyle="#ff4d4d"; ctx.fillRect(a[0]-4,a[1]-4,8,8); ctx.restore();
 }
 function drawHandles(e){
-  ctx.fillStyle="#00e5ff";
+  ctx.fillStyle=CVT.sel;
   const pts=[];
   if(e.type==="line"){pts.push([e.x1,e.y1],[e.x2,e.y2],[(e.x1+e.x2)/2,(e.y1+e.y2)/2]);}
   else if(e.type==="pline"){e.pts.forEach(p=>pts.push(p));}
@@ -830,7 +835,7 @@ function drawHandles(e){
 }
 
 function lay(e){return S.layers[e.layer]||S.layers[0];}
-function entCol(e){ const c=e.col||lay(e).hex; return CVT.light&&/^#(e8e8e8|f{6}|c8c8c8|ffd93d)$/i.test(c)?(c.toLowerCase()==="#ffd93d"?"#b08a00":"#111111"):c; }
+function entCol(e){ const c=e.col||lay(e).hex; return scrCol(c,CVT.light); }
 function entLT(e){return e.lt||lay(e).lt||"CONT";}
 function entLW(e){return e.lw!==undefined?e.lw:(lay(e).lw!==undefined?lay(e).lw:0.25);}
 function ltWorld(code,e){ const t=LTYPES[code]; if(!t||!t.pat.length) return null;
@@ -855,13 +860,13 @@ function draw(){
   for(const e of S.ents){
     const L=lay(e); if(!L.vis) continue;
     const sel=S.sel.has(e.id);
-    drawEnt(e, sel?"#00e5ff":entCol(e), sel?2.2:0);
+    drawEnt(e, sel?CVT.sel:entCol(e), sel?2.2:0);
   }
   for(const e of S.ents) if(S.sel.has(e.id)&&lay(e).vis) drawHandles(e);
-  for(const e of S.ents) if(e.type==="hatch"&&S.sel.has(e.id)&&lay(e).vis){ ctx.save(); ctx.strokeStyle="#00e5ff"; ctx.lineWidth=2; ctx.setLineDash([8,5]); ctx.beginPath();
+  for(const e of S.ents) if(e.type==="hatch"&&S.sel.has(e.id)&&lay(e).vis){ ctx.save(); ctx.strokeStyle=CVT.sel; ctx.lineWidth=2; ctx.setLineDash([8,5]); ctx.beginPath();
     e.pts.forEach((p,i)=>{ const q=w2s(p[0],p[1]); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.stroke(); ctx.restore(); }
   if(S.hoverEnt&&!S.sel.has(S.hoverEnt.id)&&S.tool==="select"){
-    ctx.save();ctx.globalAlpha=.75;drawEnt(S.hoverEnt,"#ffd93d",2);ctx.restore();
+    ctx.save();ctx.globalAlpha=.75;drawEnt(S.hoverEnt,CVT.pv,2);ctx.restore();
   }
   drawPreview(); drawGripPreview(); drawHatchPick(); drawPlacePreview();
   if(S.selRect){
@@ -885,7 +890,7 @@ function draw(){
 }
 const SNAPNAME={end:"Fine",mid:"Medio",cen:"Centro",qua:"Quadrante",nod:"Nodo",int:"Intersezione",per:"Perpendicolare",nea:"Vicino",tan:"Tangente",ins:"Inserimento",gri:"Griglia"};
 function drawSnapMark(sp){
-  const s=w2s(sp.x,sp.y); ctx.strokeStyle="#4ddb6b"; ctx.lineWidth=1.6; const r=6;
+  const s=w2s(sp.x,sp.y); ctx.strokeStyle=CVT.sn; ctx.lineWidth=1.6; const r=6;
   ctx.beginPath();
   switch(sp.kind){
     case "end": ctx.rect(s[0]-r,s[1]-r,2*r,2*r); break;
@@ -901,7 +906,7 @@ function drawSnapMark(sp){
     default: ctx.arc(s[0],s[1],r*.7,0,TAU);
   }
   ctx.stroke();
-  ctx.fillStyle="#4ddb6b"; ctx.font="11px Arial"; ctx.textAlign="left"; ctx.textBaseline="top";
+  ctx.fillStyle=CVT.sn; ctx.font="11px Arial"; ctx.textAlign="left"; ctx.textBaseline="top";
   ctx.fillText(SNAPNAME[sp.kind]||"",s[0]+10,s[1]+9);
 }
 
@@ -1212,7 +1217,7 @@ function effPoint(){
 /* ---------- anteprima ---------- */
 function drawPreview(){
   const n=S.pts.length; if(!n&&S.tool!=="select") {}
-  const p=effPoint(), col="#ffd93d";
+  const p=effPoint(), col=CVT.pv;
   ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=1; ctx.setLineDash([6,4]);
   const seg=(a,b)=>{const A=w2s(a.x,a.y),B=w2s(b.x,b.y);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();};
   if(n){
@@ -1221,7 +1226,7 @@ function drawPreview(){
       case "line": case "pline": case "measdist": case "mirror": case "align": seg(b,p); break;
       case "measarea": seg(b,p); if(n>1) seg(S.pts[0],p); break;
       case "stretch": if(n===1){const A=w2s(S.pts[0].x,S.pts[0].y),B=w2s(p.x,p.y);
-          ctx.strokeStyle="#4ddb6b"; ctx.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]); ctx.strokeStyle=col;}
+          ctx.strokeStyle=CVT.sn; ctx.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]); ctx.strokeStyle=col;}
         else if(n===3) seg(S.pts[2],p);
         break;
       case "sym": if(n===1){ const a=Math.atan2(p.y-b.y,p.x-b.x); ctx.setLineDash([]);
@@ -1251,7 +1256,7 @@ function drawPreview(){
     if(["line","pline","measdist","rect","circle","measarea","move","copy","mirror","poly","circle2"].includes(S.tool)){
       const L=dist(b,p), a=deg(Math.atan2(p.y-b.y,p.x-b.x));
       const m=w2s((b.x+p.x)/2,(b.y+p.y)/2);
-      ctx.setLineDash([]); ctx.fillStyle="#ffd93d"; ctx.font="11px ui-monospace,monospace";
+      ctx.setLineDash([]); ctx.fillStyle=CVT.pv; ctx.font="11px ui-monospace,monospace";
       ctx.textAlign="left"; ctx.textBaseline="bottom";
       ctx.fillText(S.tool==="rect"?(fus(Math.abs(p.x-b.x))+" x "+fus(Math.abs(p.y-b.y))):(fus(L)+"  "+fmt(((a%360)+360)%360,1)+"\u00b0"), m[0]+8, m[1]-6);
     }
@@ -2275,7 +2280,7 @@ function showColPop(px,py,ids){
     return '<svg viewBox="0 0 56 8" width="56" height="8" style="flex:0 0 auto"><line x1="1" y1="4" x2="55" y2="4" stroke="currentColor" stroke-width="1.6" fill="none"'+
       (d?' stroke-dasharray="'+d+'"':'')+'/></svg>';};
   el.innerHTML='<div class="ct">Colore'+(ids.length>1?" ("+ids.length+" oggetti)":"")+'</div><div class="cg">'+
-    PALETTE.map((c,i)=>'<span class="cs" data-ci="'+i+'" style="background:'+c.hex+'" title="'+c.nm+'"></span>').join("")+'</div>'+
+    PALETTE.map((c,i)=>'<span class="cs" data-ci="'+i+'" style="background:'+scrCol(c.hex)+'" title="'+c.nm+'"></span>').join("")+'</div>'+
     '<div class="ct" style="margin-top:9px">Tipo di linea</div><div class="lg">'+
     Object.keys(LTYPES).map(k=>'<button data-lt="'+k+'" title="'+LTYPES[k].nm+'">'+prev(k)+'</button>').join("")+'</div>'+
     '<div class="ct" style="margin-top:9px">Spessore</div><select data-lw><option value="">DaLayer</option>'+
@@ -2331,7 +2336,7 @@ const ui={
   html(h){mbox.innerHTML=h+'<div class="mbtns"><button class="pri" id="mo">Chiudi</button></div>';
     modal.classList.add("show"); mbox.querySelector("#mo").onclick=()=>ui.close();},
   pickColor(cb){ let h='<h3>Colore del layer</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">';
-    PALETTE.forEach((c,i)=>{h+='<button data-i="'+i+'" style="display:flex;align-items:center;gap:7px;padding:6px;border:1px solid #343a42;border-radius:6px"><span style="width:16px;height:16px;border-radius:3px;background:'+c.hex+'"></span>'+c.nm+'</button>';});
+    PALETTE.forEach((c,i)=>{h+='<button data-i="'+i+'" style="display:flex;align-items:center;gap:7px;padding:6px;border:1px solid #343a42;border-radius:6px"><span style="width:16px;height:16px;border-radius:3px;background:'+scrCol(c.hex)+'"></span>'+c.nm+'</button>';});
     h+='</div><div class="mbtns"><button id="mc">Annulla</button></div>';
     mbox.innerHTML=h; modal.classList.add("show");
     mbox.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ui.close();cb(PALETTE[+b.dataset.i]);});
@@ -2344,7 +2349,7 @@ function renderLayers(){
   const box=document.getElementById("layers"); if(!box){renderPBar();return;} let h="";
   S.layers.forEach((L,i)=>{
     h+='<div class="lrow'+(i===S.cur?" cur":"")+'">'+
-       '<span class="sw" data-col="'+i+'" style="background:'+L.hex+'" title="Colore"></span>'+
+       '<span class="sw" data-col="'+i+'" style="background:'+scrCol(L.hex)+'" title="Colore"></span>'+
        '<span class="nm" data-set="'+i+'" title="Rendi corrente">'+L.name+'</span>'+
        '<span class="ico'+(L.vis?"":" off")+'" data-vis="'+i+'" title="Visibile">'+(L.vis?"\u25c9":"\u25cb")+'</span>'+
        '<span class="ico'+(L.lock?"":" off")+'" data-lock="'+i+'" title="Blocca">'+(L.lock?"\u25a0":"\u25a1")+'</span>'+
@@ -2476,12 +2481,12 @@ function renderLCombo(){
   btn.innerHTML = mixed
     ? '<span style="color:var(--ink2);flex:1;text-align:left">(layer diversi)</span><span style="color:var(--ink2)">\u25be</span>'
     : '<span class="lb">'+icBulb(L.vis)+'</span><span class="lb">'+icLock(L.lock)+'</span>'+
-      '<span class="sw2" style="background:'+L.hex+'"></span><span class="nm2" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis">'+
+      '<span class="sw2" style="background:'+scrCol(L.hex)+'"></span><span class="nm2" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis">'+
       esc2(L.name)+'</span><span style="color:var(--ink2)">\u25be</span>';
   list.innerHTML=S.layers.map((l,i)=>'<div class="lrow2'+(i===S.cur?" cur":"")+'" data-li="'+i+'">'+
     '<span class="lb" data-lv="'+i+'" title="Layer acceso / spento">'+icBulb(l.vis)+'</span>'+
     '<span class="lb" data-ll="'+i+'" title="Layer bloccato">'+icLock(l.lock)+'</span>'+
-    '<span class="sw2" style="background:'+l.hex+'"></span><span class="nm2">'+esc2(l.name)+'</span></div>').join("");
+    '<span class="sw2" style="background:'+scrCol(l.hex)+'"></span><span class="nm2">'+esc2(l.name)+'</span></div>').join("");
   list.querySelectorAll("[data-lv]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();
     const i=+b.dataset.lv; S.layers[i].vis=!S.layers[i].vis; renderLayers(); renderLCombo(); draw();});
   list.querySelectorAll("[data-ll]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();
@@ -2520,7 +2525,7 @@ function layersDialog(){
     '<td><input data-ln="'+i+'" value="'+esc2(l.name)+'" style="width:100%;background:var(--inp);border:1px solid var(--line);color:var(--ink);border-radius:3px;padding:2px 4px;font:12px ui-monospace,monospace"></td>'+
     '<td style="text-align:center"><span class="lb" data-lv="'+i+'">'+icBulb(l.vis)+'</span></td>'+
     '<td style="text-align:center"><span class="lb" data-ll="'+i+'">'+icLock(l.lock)+'</span></td>'+
-    '<td style="text-align:center"><span class="sw2" data-lc="'+i+'" style="background:'+l.hex+';display:inline-block;cursor:pointer"></span></td>'+
+    '<td style="text-align:center"><span class="sw2" data-lc="'+i+'" style="background:'+scrCol(l.hex)+';display:inline-block;cursor:pointer"></span></td>'+
     '<td><select data-lt="'+i+'">'+Object.keys(LTYPES).map(k=>'<option value="'+k+'"'+((l.lt||"CONT")===k?" selected":"")+'>'+LTYPES[k].nm+'</option>').join("")+'</select></td>'+
     '<td><select data-lw="'+i+'">'+LWS.map(w=>'<option value="'+w+'"'+((l.lw!==undefined?l.lw:0.25)===w?" selected":"")+'>'+w.toFixed(2)+'</option>').join("")+'</select></td>'+
     '<td style="text-align:center;color:var(--ink2)">'+S.ents.filter(e=>e.layer===i).length+'</td></tr>';
@@ -3763,9 +3768,9 @@ function drawPlacePreview(){
   const o=S.extra.place; if(!o||S.tool!=="place") return;
   const p=effPoint(), c=placeCur(o,p), list=o.ents.length>1500?o.ents.slice(0,1500):o.ents;
   ctx.save(); ctx.globalAlpha=.6;
-  placeXf(list,o,c.pt,c.sc,c.rot).forEach(e=>{ if(e.type==="image") drawImage(e,"#ffd93d",true); else drawEnt(e,"#ffd93d"); });
+  placeXf(list,o,c.pt,c.sc,c.rot).forEach(e=>{ if(e.type==="image") drawImage(e,CVT.pv,true); else drawEnt(e,CVT.pv); });
   ctx.restore();
-  if(o.pt&&o.stage!=="pt"){ const A=w2s(o.pt.x,o.pt.y), B=w2s(p.x,p.y); ctx.save(); ctx.strokeStyle="#ffd93d"; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.restore(); }
+  if(o.pt&&o.stage!=="pt"){ const A=w2s(o.pt.x,o.pt.y), B=w2s(p.x,p.y); ctx.save(); ctx.strokeStyle=CVT.pv; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.restore(); }
 }
 
 /* ---------- PDF (pdf.js di Mozilla, dentro il file: funziona senza internet) ---------- */
@@ -4152,7 +4157,7 @@ function drawHatchPick(){
   const col=H.col||lay({layer:H.layer>=0?H.layer:S.cur}).hex||"#e6e9ee";
   H.bounds.forEach(bd=>{ const o={pts:bd.pts,pat:H.pat,ang:H.ang||0,layer:H.layer>=0?H.layer:S.cur}; o.sp=(H.auto||!H.sp)?hatchAutoSp(o):H.sp; drawHatch(o,col); });
   if(S.tool==="hprev") return;
-  ctx.save(); ctx.strokeStyle="#00e5ff"; ctx.lineWidth=2; ctx.setLineDash([7,4]);
+  ctx.save(); ctx.strokeStyle=CVT.sel; ctx.lineWidth=2; ctx.setLineDash([7,4]);
   H.bounds.forEach(bd=>{ ctx.beginPath(); bd.pts.forEach((p,i)=>{ const q=w2s(p[0],p[1]); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.stroke(); });
   ctx.restore();
 }
@@ -6473,7 +6478,7 @@ function saveCfg(){ try{ localStorage.setItem(CFGKEY,JSON.stringify(cfgObj())); 
 function cfgObj(){ return ({ds:S.ds,ts:S.ts,phoneMode:S.phoneMode,phGrp:S.phGrp,selAdd:S.selAdd,
   unit:S.unit,dec:U().dec,pick:S.pick,cross:S.cross,textH:S.textH,dimH:S.dimH,
   snap:S.snap,snapOn:S.snapOn,ortho:S.ortho,polar:S.polar,grid:S.grid,
-  palIcons:S.palIcons,colpopOn:S.colpopOn,pals:PALSTATE,uiver:6,theme:S.theme,cvcol:S.cvcol,ltscale:S.ltscale,curLTS:S.curLTS,cpv:2,rc:S.rc,lockBars:!!S.lockBars,autoFit:S.autoFit!==false,fitDone:S.fitDone||"",
+  palIcons:S.palIcons,colpopOn:S.colpopOn,pals:PALSTATE,uiver:6,bgv:1,theme:S.theme,cvcol:S.cvcol,ltscale:S.ltscale,curLTS:S.curLTS,cpv:2,rc:S.rc,lockBars:!!S.lockBars,autoFit:S.autoFit!==false,fitDone:S.fitDone||"",
   pdmode:S.pdmode,pdsize:S.pdsize,pdrel:S.pdrel}); }
 function loadCfg(){ try{ const o=JSON.parse(localStorage.getItem(CFGKEY)||"null"); if(o) applyCfgObj(o); }catch(e){} }
 function applyCfgObj(o){ try{
@@ -6483,7 +6488,7 @@ function applyCfgObj(o){ try{
   if(o.unit&&UNITS[o.unit]) S.unit=o.unit;
   if(o.dec!=null) UNITS[S.unit].dec=o.dec;
   ["pick","cross","textH","dimH","snapOn","ortho","polar","grid","palIcons","colpopOn","pdmode","pdsize","pdrel","lockBars","autoFit","fitDone","theme","cvcol","ltscale"].forEach(k=>{ if(o[k]!==undefined) S[k]=o[k]; });
-  if(o.snap) Object.assign(S.snap,o.snap); applyTheme();
+  if(o.snap) Object.assign(S.snap,o.snap); if(!o.bgv&&S.cvcol==="#212830") S.cvcol="#000000"; applyTheme();
   if(o.cpv!==2) S.colpopOn=false;
   if(o.rc&&o.rc.def) S.rc=o.rc;   /* da V4.3 la tendina sulla selezione è spenta: si usa la barra fissa */
   if(o.pals&&o.uiver===6){ palsSaved=true; Object.keys(o.pals).forEach(k=>{ if(PALSTATE[k]) PALSTATE[k]=o.pals[k]; }); }
@@ -6532,6 +6537,7 @@ Object.assign(IC,{
  zin:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M10 6.7v6.6M6.7 10h6.6"/>',
  zout:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M6.7 10h6.6"/>',
  zprev:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M13.4 10H7.4M9.4 7.4L6.8 10l2.6 2.6"/>',
+ bgK:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#000"/>', bgW:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#fff"/>', bgG:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#212830"/>',
  theme:'<circle class="gl" cx="12" cy="12" r="8.5"/><path class="wf" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/>',
  /* Disegna */
  line:'<path d="M4 20L20 4"/>'+q(4,20)+q(20,4),
@@ -6856,10 +6862,10 @@ function dxfMore(type,e,target,H){
    ne = oggetti da cliccare per primi, n = punti, free = quanti punti vuoi
    ============================================================ */
 const AMT={};
-const PV="#ffd93d";
+
 const amL=()=>S.extra.amL||(S.extra.amL=[]);
-const pvE=o=>drawEnt(o,PV,1);
-const pvS=(a,b)=>{ const A=w2s(a.x,a.y),B=w2s(b.x,b.y); ctx.save(); ctx.setLineDash([6,4]); ctx.strokeStyle=PV; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.restore(); };
+const pvE=o=>drawEnt(o,CVT.pv,1);
+const pvS=(a,b)=>{ const A=w2s(a.x,a.y),B=w2s(b.x,b.y); ctx.save(); ctx.setLineDash([6,4]); ctx.strokeStyle=CVT.pv; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.restore(); };
 const selEnts=()=>S.ents.filter(e=>S.sel.has(e.id));
 const pvSel=f=>selEnts().slice(0,400).forEach(e=>{ const c=cloneEnt(e); f(c); pvE(c); });
 const toN=v=>{ const n=parseFloat(String(v===null||v===undefined?"":v).replace(",",".")); return isNaN(n)?null:n; };
@@ -6889,7 +6895,7 @@ function amDone(){ if(S.extra.autosel&&S.tool==="select"&&!S.pts.length){ S.extr
 { const o=cancelTool; cancelTool=function(){ if(S.extra.after){ S.extra.after=null; S.sel.clear(); renderProps(); promptNow(); draw(); info(); return; } if(amL().length){ amReset(); S.pts=[]; promptNow(); draw(); return; } S.extra.autosel=false; o(); }; }
 { const o=rightOrEnter; rightOrEnter=function(src){ const a=S.extra.after; if(a&&!S.extra.grip){ S.extra.after=null; if(!S.sel.size){ promptNow(); return say(a.nm+": comando annullato, nessun oggetto selezionato"); } S.extra.fromAfter=true; if(a.k==="t") setTool(a.v); else { S.extra.fromAfter=false; cmd(a.v); } return; } o(src); }; }
 { const o=drawPreview; drawPreview=function(){ const T=AMT[S.tool]; if(!T) return o(); const p=effPoint(), q=S.pts; ctx.save(); try{ if(T.prev&&(q.length||T.prev0)) T.prev(q,p,amL()); }catch(e){}
-    if(q.length&&!T.nolab){ const b=q[q.length-1], m=w2s((b.x+p.x)/2,(b.y+p.y)/2); ctx.setLineDash([]); ctx.fillStyle=PV; ctx.font="11px ui-monospace,monospace"; ctx.textAlign="left"; ctx.textBaseline="bottom"; ctx.fillText(fus(dist(b,p))+"  "+fmt((deg(Math.atan2(p.y-b.y,p.x-b.x))+360)%360,1)+"\u00b0",m[0]+8,m[1]-6); }
+    if(q.length&&!T.nolab){ const b=q[q.length-1], m=w2s((b.x+p.x)/2,(b.y+p.y)/2); ctx.setLineDash([]); ctx.fillStyle=CVT.pv; ctx.font="11px ui-monospace,monospace"; ctx.textAlign="left"; ctx.textBaseline="bottom"; ctx.fillText(fus(dist(b,p))+"  "+fmt((deg(Math.atan2(p.y-b.y,p.x-b.x))+360)%360,1)+"\u00b0",m[0]+8,m[1]-6); }
     ctx.restore(); }; }
 /* C chiude le figure libere */
 document.addEventListener("keydown",ev=>{ if(/input|textarea|select/i.test(ev.target.tagName)||ev.ctrlKey||ev.metaKey) return; const T=AMT[S.tool]; if((ev.key==="c"||ev.key==="C")&&T&&T.close&&S.pts.length>2){ ev.preventDefault(); const q=S.pts.slice(); S.pts=[]; const m=T.run(q,[],true); promptNow(); if(typeof m==="string") say(T.nm+" \u2014 "+m); draw(); info(); } });
@@ -7167,7 +7173,7 @@ Object.assign(LTYPES,{
   TR3P:{nm:"Tratto 3 punti",dxf:"TRATTO3P",pat:[10,2.2,0.2,2.2,0.2,2.2,0.2,2.2]}
 });
 const LT_BASE=new Set(Object.keys(LTYPES));
-S.tstyles={}; S.ltypes={}; S.curSty="Standard"; S.theme="scuro"; S.cvcol="#212830";
+S.tstyles={}; S.ltypes={}; S.curSty="Standard"; S.theme="scuro"; S.cvcol="#000000";
 const ltAdd=(nm,dxf,pat)=>{ let i=1; while(LTYPES["U"+i]) i++; const k="U"+i; LTYPES[k]=S.ltypes[k]={nm,dxf,pat}; return k; };
 /* tipo di linea trovato in un DXF e non ancora conosciuto: lo aggiungo al disegno */
 function ltNew(n,w){ if(!w||w.length<2||w.length%2) return null; if(w.some((v,i)=>i%2?v>=0:v<0)) return null; const k=S.ltscale*0.001/U().toM; let p=w.map(v=>Math.abs(v)/k); const T=p.reduce((a,b)=>a+b,0); if(!(T>0)) return null; if(T<2||T>120) p=p.map(v=>v/T*18); return ltAdd(n.charAt(0)+n.slice(1).toLowerCase(),n,p.map((v,i)=>+Math.max(v,i%2?0.5:0.2).toFixed(3))); }
@@ -7179,9 +7185,9 @@ function docStyles(o){ S.tstyles=o.tstyles&&typeof o.tstyles==="object"?o.tstyle
 
 /* ---------- i 255 colori di AutoCAD ---------- */
 { const o=hexAci; hexAci=function(hex){ const h=String(hex||"").toLowerCase(); for(const c of PALETTE) if(c.hex===h) return c.aci; let b=7,bd=1e9; const v=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)), a=v(h.charAt(0)==="#"?h:"#"+h); if(a.some(isNaN)) return 7; for(let i=1;i<256;i++){ const x=v(aciHex(i)), d=(a[0]-x[0])**2+(a[1]-x[1])**2+(a[2]-x[2])**2; if(d<bd){ bd=d; b=i; if(!d) break; } } return b; }; }
-function colMore(cur){ return new Promise(res=>{ const back=modal.classList.contains("show")&&mbox.innerHTML?[...mbox.childNodes]:null; const row=(a)=>a.map(i=>'<button data-ac="'+i+'" title="Colore '+i+'" style="background:'+aciHex(i)+'"></button>').join(""), A=[], B=[]; for(let v=8;v>=0;v-=2) for(let h=10;h<250;h+=10) A.push(h+v); for(let v=1;v<=9;v+=2) for(let h=10;h<250;h+=10) B.push(h+v);
+function colMore(cur){ return new Promise(res=>{ const back=modal.classList.contains("show")&&mbox.innerHTML?[...mbox.childNodes]:null; const row=(a)=>a.map(i=>'<button data-ac="'+i+'" title="Colore '+i+'" style="background:'+scrCol(aciHex(i))+'"></button>').join(""), A=[], B=[]; for(let v=8;v>=0;v-=2) for(let h=10;h<250;h+=10) A.push(h+v); for(let v=1;v<=9;v+=2) for(let h=10;h<250;h+=10) B.push(h+v);
   const tmp=document.createElement("div"); tmp.innerHTML='<h3>Seleziona colore</h3><p class="note">Sono i 255 colori di AutoCAD, con gli stessi numeri.</p><div class="acig">'+row(A)+'</div><div class="acig" style="margin-top:5px">'+row(B)+'</div><div style="display:flex;gap:18px;margin-top:9px;flex-wrap:wrap"><div class="acig s9">'+row([1,2,3,4,5,6,7,8,9])+'</div><div class="acig s9" style="grid-template-columns:repeat(6,22px)">'+row([250,251,252,253,254,255])+'</div></div><div class="prow" style="margin-top:10px"><label>Numero colore</label><input id="acN" value="'+(cur?hexAci(cur):7)+'" style="max-width:70px"><span class="sw" id="acS" style="width:44px;height:22px"></span><span class="note" id="acT"></span></div><div class="mbtns"><button id="acC">Annulla</button><button class="pri" id="acO">OK</button></div>';
-  mbox.innerHTML=""; mbox.appendChild(tmp); modal.classList.add("show"); const q=s=>tmp.querySelector(s), end=v=>{ if(back){ mbox.innerHTML=""; back.forEach(n=>mbox.appendChild(n)); } else ui.close(); res(v); }, n=()=>{ const x=parseInt(q("#acN").value); return x>=1&&x<=255?x:null; }, up=()=>{ const x=n(); q("#acS").style.background=x?aciHex(x):"transparent"; q("#acT").textContent=x?"":"scrivi un numero da 1 a 255"; };
+  mbox.innerHTML=""; mbox.appendChild(tmp); modal.classList.add("show"); const q=s=>tmp.querySelector(s), end=v=>{ if(back){ mbox.innerHTML=""; back.forEach(n=>mbox.appendChild(n)); } else ui.close(); res(v); }, n=()=>{ const x=parseInt(q("#acN").value); return x>=1&&x<=255?x:null; }, up=()=>{ const x=n(); q("#acS").style.background=x?scrCol(aciHex(x)):"transparent"; q("#acT").textContent=x?"":"scrivi un numero da 1 a 255"; };
   tmp.querySelectorAll("[data-ac]").forEach(b=>{ b.onclick=()=>{ q("#acN").value=b.dataset.ac; up(); }; b.ondblclick=()=>end(aciHex(+b.dataset.ac)); }); q("#acN").oninput=up; q("#acN").onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==="Enter") q("#acO").click(); }; up(); q("#acC").onclick=()=>end(null); q("#acO").onclick=()=>{ const x=n(); if(x) end(aciHex(x)); }; }); }
 /* colore del layer: tavolozza rapida + tutti gli altri colori */
 { const o=ui.pickColor; ui.pickColor=function(cb){ const back=modal.classList.contains("show")&&mbox.innerHTML?[...mbox.childNodes]:null; o.call(ui,c=>{ if(back){ mbox.innerHTML=""; back.forEach(n=>mbox.appendChild(n)); modal.classList.add("show"); } cb(c); }); const f=mbox.querySelector(".mbtns"), b=document.createElement("button"); b.textContent="Altri colori (1-255)..."; f.insertBefore(b,f.firstChild); if(back) mbox.querySelector("#mc").onclick=()=>{ mbox.innerHTML=""; back.forEach(n=>mbox.appendChild(n)); };
@@ -7241,9 +7247,9 @@ function propExtra(e,f){ let h=""; const b=(l,v)=>'<div class="prow"><label>'+l+
 { const o=renderPBar; renderPBar=function(){ o(); renderSty(); }; }
 
 /* ---------- aspetto: tema chiaro o scuro, colore della tavola ---------- */
-function applyTheme(){ const L=S.theme==="chiaro"; document.body.classList.toggle("light",L); const c=/^#[0-9a-f]{6}$/i.test(S.cvcol||"")?S.cvcol:"#212830", v=[1,3,5].map(i=>parseInt(c.substr(i,2),16)), lum=(v[0]*.3+v[1]*.59+v[2]*.11)/255, lt=lum>.55, mix=k=>"#"+v.map(x=>Math.round(Math.max(0,Math.min(255,lt?x-k:x+k))).toString(16).padStart(2,"0")).join("");
-  Object.assign(CVT,{bg:c,g1:mix(9),g2:mix(22),cross:lt?"#222a33":"#c9d1da",box:lt?"#111820":"#e6ebf0",ucs:lt?"#33404d":"#cfd5dc",light:lt}); document.documentElement.style.setProperty("--cvbg",c); const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=L?"#e4e8ee":"#2b3340"; }
-function themeDialog(){ const CV=[["#212830","Grigio scuro (come AutoCAD)"],["#000000","Nero"],["#ffffff","Bianco (come il foglio)"],["#fffbe6","Avorio"],["#0b2a3f","Blu notte"]], bk=[S.theme,S.cvcol];
+function applyTheme(){ const L=S.theme==="chiaro"; document.body.classList.toggle("light",L); const c=/^#[0-9a-f]{6}$/i.test(S.cvcol||"")?S.cvcol:"#000000", v=[1,3,5].map(i=>parseInt(c.substr(i,2),16)), lum=(v[0]*.3+v[1]*.59+v[2]*.11)/255, lt=lum>.55, mix=k=>"#"+v.map(x=>Math.round(Math.max(0,Math.min(255,lt?x-k:x+k))).toString(16).padStart(2,"0")).join("");
+  const nero=lum<.05; Object.assign(CVT,{bg:c,g1:mix(nero?20:9),g2:mix(nero?40:22),pv:lt?"#d06a00":"#ffe14d",sn:lt?"#008a2e":"#3dff6e",sel:lt?"#0078ff":"#00e5ff",cross:lt?"#222a33":nero?"#ffffff":"#c9d1da",box:lt?"#111820":nero?"#ffffff":"#e6ebf0",ucs:lt?"#33404d":"#cfd5dc",light:lt}); document.documentElement.style.setProperty("--cvbg",c); const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=L?"#e4e8ee":"#2b3340"; }
+function themeDialog(){ const CV=[["#000000","Nero assoluto"],["#ffffff","Bianco (come il foglio)"],["#212830","Grigio scuro (AutoCAD nuovo)"],["#fffbe6","Avorio"],["#0b2a3f","Blu notte"]], bk=[S.theme,S.cvcol];
   mbox.innerHTML='<h3>Aspetto e colori</h3><fieldset class="gf"><legend>Colore delle barre e dei menu</legend>'+[["scuro","Scuro"],["chiaro","Chiaro (AutoCAD classico)"]].map(x=>'<label class="osrow c2"><input type="radio" name="th" value="'+x[0]+'"'+(S.theme===x[0]?" checked":"")+'><span>'+x[1]+'</span></label>').join("")+'</fieldset><fieldset class="gf"><legend>Sfondo della tavola da disegno</legend>'+CV.map(x=>'<label class="osrow" style="grid-template-columns:18px 26px 1fr"><input type="radio" name="cv" value="'+x[0]+'"'+(S.cvcol===x[0]?" checked":"")+'><span class="sw" style="width:24px;background:'+x[0]+'"></span><span>'+x[1]+'</span></label>').join("")+'</fieldset><div class="mbtns"><button id="mc">Annulla</button><button class="pri" id="mo">OK</button></div>'; modal.classList.add("show");
   mbox.querySelectorAll("input").forEach(i=>i.onchange=()=>{ if(i.name==="th") S.theme=i.value; else S.cvcol=i.value; applyTheme(); draw(); }); mbox.querySelector("#mc").onclick=()=>{ [S.theme,S.cvcol]=bk; applyTheme(); draw(); ui.close(); }; mbox.querySelector("#mo").onclick=()=>{ saveCfg(); ui.close(); }; }
 applyTheme();
@@ -7546,6 +7552,7 @@ mergeTxtDialog=function(){ const c=TOPO.mgTxt=Object.assign({mode:"dbl",del:"|",
 `; document.head.appendChild(st); }
 
 /* ---------- menu ---------- */
+IC.icosz='<path d="M3 15h6v6H3z"/><path class="b2" d="M11 3h10v10H11z"/><path class="t" d="M6 11V7h3M18 16v3h-5"/>'; IC.fitdisp='<rect x="2.5" y="4" width="19" height="13" rx="1"/><path d="M9 21h6M12 17v4"/><path class="b2" d="M6 9.5V7h2.5M18 11.5V14h-2.5M15.5 7H18v2.5M8.5 14H6v-2.5"/>';
 const MENUS=[
  ["File",["file.new|Nuovo disegno||fnew","file.open|Apri disegno (.cad2d)...|Ctrl+O|fopen","file.save|Salva disegno (.cad2d)...|Ctrl+S|fsave","-",
   "file.opendxf|Apri DXF...||dxfins","file.exportdxf|Salva come DXF...||","file.dwg|Apri / salva DWG...||","file.copydxf|Copia DXF negli appunti||","-",
@@ -7560,7 +7567,7 @@ const MENUS=[
  ["Inserisci",["draw.insert|Blocco...||binsert","draw.sym|Simboli (porte, sanitari, impianti)...||sym","-","file.importdxf|DXF nel disegno...||dxfins","ins.raster|Immagine raster...||imgins","ins.pdf|PDF come disegno...||pdfins","-","topo.import|Rilievo topografico...||timp","topo.pregeopdf|Modulistica Pregeo in PDF...||tpdf"]],
  ["Formato",["fmt.layers|Layer...||lman",{l:"Strumenti layer",ic:"liso",i:["layer.pick|Rendi corrente il layer di un oggetto||lfrom","layer.prev|Layer precedente||lprev","-","layer.iso|Isola layer||liso","layer.uniso|Fine isolamento layer||luniso","layer.off|Spegni il layer di un oggetto||loff","layer.allon|Accendi tutti i layer||lon","layer.lock|Blocca il layer di un oggetto||llock","layer.unlockall|Sblocca tutti i layer||lunl","-","layer.tocur|Sposta oggetti sul layer corrente||ltocur"]},
   "fmt.color|Colore...||colors","fmt.ltypes|Tipo di linea...||ltypes","fmt.ltscale|Scala dei tipi di linea...||","fmt.layer|Proprietà del layer corrente...||","-","fmt.tstyles|Stile di testo...||tstyle","dim.style|Stile di quota...||dimsty","tools.pstyle|Stile punto...||ptsty","-","fmt.texth|Altezza dei testi nuovi...||","fmt.dimh|Altezza delle quote...||","-","fmt.units|Unità...||units"]],
- ["Strumenti",[{l:"Interroga",ic:"dist",i:["meas.dist|Distanza||dist","meas.area|Area e perimetro||area","meas.obj|Area e perimetro di un oggetto||measobj","meas.ang|Angolo||measang","meas.rad|Raggio e diametro||dimrad","meas.id|Coordinate di un punto||idpt"]},"-","edit.qsel|Selezione rapida...||qsel",{l:"Ordine di visualizzazione",ic:"oFront",i:["ord.front|Porta in primo piano||oFront","ord.back|Porta in fondo||oBack","ord.above|Porta sopra un oggetto||oAbove","ord.below|Porta sotto un oggetto||oBelow","-","ord.text|Testi e quote in primo piano||oText","ord.hatch|Tratteggi in fondo||oHatch"]},"mod.group|Raggruppa||group","mod.ungroup|Separa gruppo||ungroup","-","tools.osnap|Impostazioni disegno (snap, orto, griglia)...||snSet","view.cursor|Cursore e selezione...||cursor","tools.rclick|Pulsante destro del mouse...||","-","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione alle dimensioni del display||fitdisp"]],
+ ["Strumenti",[{l:"Interroga",ic:"dist",i:["meas.dist|Distanza||dist","meas.area|Area e perimetro||area","meas.obj|Area e perimetro di un oggetto||measobj","meas.ang|Angolo||measang","meas.rad|Raggio e diametro||dimrad","meas.id|Coordinate di un punto||idpt"]},"-","edit.qsel|Selezione rapida...||qsel",{l:"Ordine di visualizzazione",ic:"oFront",i:["ord.front|Porta in primo piano||oFront","ord.back|Porta in fondo||oBack","ord.above|Porta sopra un oggetto||oAbove","ord.below|Porta sotto un oggetto||oBelow","-","ord.text|Testi e quote in primo piano||oText","ord.hatch|Tratteggi in fondo||oHatch"]},"mod.group|Raggruppa||group","mod.ungroup|Separa gruppo||ungroup","-","tools.osnap|Impostazioni disegno (snap, orto, griglia)...||snSet","view.cursor|Cursore e selezione...||cursor","tools.rclick|Pulsante destro del mouse...||","-","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione alle dimensioni del display||fitdisp","-",{l:"Sfondo del disegno",ic:"bgK",i:["view.bgblack|Nero assoluto||bgK","view.bgwhite|Bianco||bgW","view.bggray|Grigio scuro||bgG","-","view.theme|Altri colori...||theme"]}]],
  ["Disegna",["draw.line|Linea||line","draw.ray|Raggio||ray",{l:"Linea di costruzione",ic:"xline",i:["draw.xline|Per due punti||xline","draw.xlh|Orizzontale||","draw.xlv|Verticale||"]},"draw.mline|Multilinea (muri)...||mline","-","draw.pline|Polilinea||pline","draw.poly|Poligono...||poly","draw.rect|Rettangolo||rect","-",
   {l:"Arco",ic:"arc3",i:["draw.arc3|3 punti||arc3","draw.arcsce|Inizio, centro, fine||arcces","draw.arcces|Centro, inizio, fine||arcces","draw.arcser|Inizio, fine, raggio...||"]},{l:"Cerchio",ic:"circle",i:["draw.circle|Centro, raggio||circle","draw.circd|Centro, diametro||circd","draw.circle2|2 punti||circle2","draw.circ3|3 punti||circ3","draw.circttr|Tangente, tangente, raggio...||circttr"]},"draw.donut|Anello...||donut","draw.spline|Spline||spline",{l:"Ellisse",ic:"ellc",i:["draw.ellc|Centro||ellc","draw.elle|Asse, fine||elle","draw.ella|Arco||ella"]},"-",
   {l:"Blocco",ic:"block",i:["mod.block|Crea...||block","draw.insert|Inserisci...||binsert"]},{l:"Punto",ic:"point",i:["draw.point|Punto||point","draw.divide|Dividi...||divide","draw.measure|Misura...||measure"]},"-","draw.hatch|Tratteggio...||hatch","draw.bound|Contorno||bound","draw.wipe|Copertura||wipe","draw.revcloud|Fumetto di revisione...||revcloud","-","draw.table|Tabella...||table","draw.text|Testo||text","draw.leader|Direttrice||leader","draw.sym|Simboli...||sym"]],
@@ -7804,7 +7811,7 @@ function palResize(ev){ if(S.lockBars) return; ev.preventDefault(); ev.stopPropa
 { const o=palDefaults; palDefaults=function(){ o(); S.palUser=false; }; }
 
 /* ---------- dimensione delle icone: a mano oppure calcolata sullo schermo ---------- */
-IC.icosz='<path d="M3 15h6v6H3z"/><path class="b2" d="M11 3h10v10H11z"/><path class="t" d="M6 11V7h3M18 16v3h-5"/>'; IC.fitdisp='<rect x="2.5" y="4" width="19" height="13" rx="1"/><path d="M9 21h6M12 17v4"/><path class="b2" d="M6 9.5V7h2.5M18 11.5V14h-2.5M15.5 7H18v2.5M8.5 14H6v-2.5"/>';
+
 S.ico="auto"; let ICPX=0;
 const dkTouch=()=>matchMedia("(pointer:coarse)").matches;
 function icoAuto(){ /* la misura più grande con cui le barre stanno nello schermo: poche righe in alto, una sola colonna di lato */
@@ -7835,6 +7842,7 @@ function icoDialog(){
   show(); modal.classList.add("show");
 }
 { const o=cmd; cmd=async function(c){ if(c==="view.icons") return icoDialog();
+    if(/^view\.bg/.test(c)){ const v={"view.bgblack":["#000000","nero assoluto"],"view.bgwhite":["#ffffff","bianco"],"view.bggray":["#212830","grigio scuro"]}[c]; S.cvcol=v[0]; applyTheme(); draw(); saveCfg(); return say("Sfondo del disegno: "+v[1]); }
     if(c==="view.fit"){ S.ico="auto"; if(!S.palUser) fitScreen(true); icoRedo(); zoomExtents(); saveCfg(); return say("Visualizzazione adattata al display: icone da "+ICPX+" px"); }
     return o.apply(this,arguments); }; }
 { const l=document.getElementById("pbLock"), n=document.createElement("button"); n.className="pbtn2"; n.id="pbFit"; n.title="Adatta visualizzazione alle dimensioni del display"; n.innerHTML=svgIc("fitdisp"); n.onclick=()=>cmd("view.fit"); l.parentNode.insertBefore(n,l); }
