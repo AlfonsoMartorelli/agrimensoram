@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>AgrimensorAM V1.2 — CAD e Topografia</title>
+<title>AgrimensorAM V1.4.1 — CAD e Topografia</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#22272e">
@@ -434,7 +434,7 @@
    Unità di lavoro: millimetri. Sistema: X verso destra, Y verso l'alto.
    ============================================================ */
 "use strict";
-const CADVER="V1.2 del 27/12/2026", APPN="AgrimensorAM";
+const CADVER="V1.4.1 del 28/12/2026", APPN="AgrimensorAM";
 /* colori della tavola (sfondo, griglia, mirino): si cambiano da Visualizza > Aspetto e colori */
 let CVT={bg:"#212830",g1:"#28303a",g2:"#323c48",cross:"#c9d1da",box:"#e6ebf0",ucs:"#cfd5dc",light:false,pv:"#ffe14d",sn:"#3dff6e",sel:"#00e5ff"};
 /* i colori salvati nel disegno non cambiano: qui scelgo solo come si vedono sullo schermo */
@@ -601,6 +601,15 @@ function zoomExtents(){
   S.view.z=Math.min((W-90)/w,(H-90)/h); if(!isFinite(S.view.z)||S.view.z<=0)S.view.z=2.2;
   draw();
 }
+
+/* zoom estensione, come in AutoCAD: riempie lo schermo con gli oggetti dei layer accesi (scritte delle quote comprese) */
+function extBox(){
+  const v=S.ents.filter(e=>lay(e).vis), L=[]; (v.length?v:S.ents).forEach(e=>{ if(e.type==="dim"){ try{ const x=explodeEnt(e); if(x.length){ x.forEach(c=>L.push(c)); return; } }catch(err){} } L.push(e); });
+  const b=L.length?bboxAll(L):null; return b&&[b.x1,b.y1,b.x2,b.y2].every(n=>isFinite(n)&&Math.abs(n)<1e17)?b:null; }
+function zoomEst(){
+  const b=extBox(); if(!b||!(W>0&&H>0)) return zoomExtents();
+  const m=0.01/U().toM, w=Math.max(b.x2-b.x1,m), h=Math.max(b.y2-b.y1,m);
+  S.view={cx:(b.x1+b.x2)/2,cy:(b.y1+b.y2)/2,z:Math.min(W*.96/w,H*.96/h)}; draw(); }
 
 /* ---------- disegno ---------- */
 function gridStep(){
@@ -1118,6 +1127,7 @@ const TOOLS={
  pan:{nm:"Pan",pr:["Trascina per spostare la vista"]},
  zwin:{nm:"Zoom finestra",pr:["Primo angolo della finestra","Angolo opposto"]}
 };
+document.title="AgrimensorAM "+CADVER.split(" ")[0]+" \u2014 CAD e Topografia";   /* sempre lo stesso numero scritto in alto nel programma */
 function say(t){document.getElementById("prompt").textContent=t;}
 function promptNow(){ dynLabels();
   const T=TOOLS[S.tool]; if(!T) return say("Pronto.");
@@ -1152,7 +1162,7 @@ function aboutDialog(){
    '<p>Disegno 2D con unità, layer, tipi di linea, spessori, testi con caratteri, tratteggi, simboli, quote, '+
    'serie, stampa in scala con cartiglio e scambio in DXF; topografia con rilievi GNSS e libretti Pregeo.</p>'+
    '<p><b>Versione del file: '+CADVER+'</b> — se non vedi le novità, stai aprendo una copia vecchia del file: '+
-   'controlla questo numero e apri il file della cartella nuova (<i>Desktop › Agrimensor › AgrimensorAM_V1.2</i>).</p>'+
+   'controlla questo numero e apri il file della cartella nuova (<i>Desktop › Agrimensor › AgrimensorAM_V1.4</i>).</p>'+
    '<p style="color:#9aa3ae">Tutti i dati restano nel tuo computer: il disegno aperto viene ricordato dal browser e salvato nei file che crei tu.</p>');
 }
 /* tasto destro come in AutoCAD / Analist:
@@ -1189,7 +1199,7 @@ function rcDialog(){
   q("#mo").onclick=()=>{ S.rc={def:val("def")||"rep",mod:val("mod")||"rep",cmd:val("cmd")||"enter"}; saveCfg(); ui.close(); say("Impostazioni del pulsante destro salvate"); };
 }
 function cancelTool(){
-  if(S.tool==="place"){ S.extra.place=null; S.tool="select"; S.pts=[]; paintTools(); promptNow(); draw(); say("Inserimento annullato"); return; }
+  if(S.tool==="place"){ const pre=S.extra.place&&S.extra.place.pre; S.extra.place=null; if(pre) restore(pre); S.tool="select"; S.pts=[]; paintTools(); promptNow(); draw(); say("Inserimento annullato"); return; }
   if((S.tool==="hpick"||S.tool==="hobj"||S.tool==="hprev")&&S.extra.hd){ endCommand(); return; }
   if(S.extra.grip){ S.extra.grip=null; S.snapPt=null; say("Stira annullato"); draw(); return; }
   S.extra.filA=null; S.extra.chA=null; S.extra.brkE=null; S.extra.dimE=null; hideColPop();
@@ -1635,6 +1645,7 @@ cv.addEventListener("mousemove",ev=>{
 });
 cv.addEventListener("mousedown",ev=>{
   updCursor(ev); cv.focus(); hideColPop();
+  if(ev.button===1){ const t=Date.now(), l=S.extra.rot2; S.extra.rot2=t; if(l&&t-l<400){ S.extra.rot2=0; S.panning=null; ev.preventDefault(); cmd("view.zext"); return; } }  /* doppio clic sulla rotella, come in AutoCAD */
   if(ev.button===1||(ev.button===0&&S.tool==="pan")){S.panning={x:S.cur_px.x,y:S.cur_px.y};ev.preventDefault();return;}
   if(ev.button!==0) return;
   if(S.extra.orderPick){ orderPickAt(S.cur_w); return; }
@@ -1808,8 +1819,8 @@ document.addEventListener("keydown",ev=>{
     if(k==="z"||k==="Z"){ev.preventDefault();ev.shiftKey?redo():undo();return;}
     if(k==="y"||k==="Y"){ev.preventDefault();redo();return;}
     if(k==="a"||k==="A"){ev.preventDefault();cmd("edit.selall");return;}
-    if(k==="c"||k==="C"){ if(!S.sel.size) return; copySel(); S.extra.copyEv=false;
-      setTimeout(()=>{ if(!S.extra.copyEv){ const o=clipOut(S.ents.filter(e=>S.sel.has(e.id))); clipWrite(o.txt); } },60); return; }
+    if(k==="c"||k==="C"){ if(!S.sel.size) return; S.extra.copyEv=false;
+      setTimeout(()=>{ if(!S.extra.copyEv){ copySel(); const o=clipOut(S.ents.filter(e=>S.sel.has(e.id))); clipWrite(o.txt); } },60); return; }
     if(k==="v"||k==="V"){ S.extra.pasteEv=false; setTimeout(()=>{ if(!S.extra.pasteEv) pasteClip(); },120); return; }
     if(k==="s"||k==="S"){ev.preventDefault();cmd("file.save");return;}
     return;
@@ -1836,6 +1847,7 @@ const IC={
  zwin:'<path class="a" d="M3 7V3h4M21 7V3h-4M3 17v4h4M21 17v4h-4"/><circle cx="12" cy="12" r="4.2"/><path d="M15 15l3 3"/>',
  zin:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.5-4.5"/><path class="a" d="M8 10.5h5M10.5 8v5"/>',
  zout:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.5-4.5"/><path class="a" d="M8 10.5h5"/>',
+ zext:'<path class="a" d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"/><path d="M3 3l6 6M21 3l-6 6M3 21l6-6M21 21l-6-6"/>',
  zprev:'<path d="M4 10a8 8 0 1 1 1 7"/><path class="a" d="M3 4v6h6"/>',
  line:'<path d="M4 20L20 4"/><circle class="af" cx="4" cy="20" r="1.6"/><circle class="af" cx="20" cy="4" r="1.6"/>',
  pline:'<path d="M3 18l5-8 5 5 8-11"/>',
@@ -1944,7 +1956,7 @@ const PALS=[
    {c:"edit.undo",ic:"undo",nm:"Annulla (Ctrl+Z)"},{c:"edit.redo",ic:"redo",nm:"Ripristina (Ctrl+Y)"}]},
  {id:"vista",nm:"Vista",x:8,y:8,dock:"top",ic:{b:"#cfdae8",a:"#6cc5ff"},items:[
    {t:"select",ic:"cursor",nm:"Seleziona"},{t:"pan",ic:"pan",nm:"Pan"},{t:"zwin",ic:"zwin",nm:"Zoom finestra"},
-   {c:"view.extents",ic:"zoom",nm:"Zoom tutto"},{c:"view.zin",ic:"zin",nm:"Zoom avanti"},
+   {c:"view.zext",ic:"zext",nm:"Zoom estensione"},{c:"view.extents",ic:"zoom",nm:"Zoom tutto"},{c:"view.zin",ic:"zin",nm:"Zoom avanti"},
    {c:"view.zout",ic:"zout",nm:"Zoom indietro"},{c:"view.prev",ic:"zprev",nm:"Zoom precedente"}]},
  {id:"disegna",nm:"Disegna",x:8,y:253,dock:"left",ic:{b:"#e6ecf3",a:"#ffd93d"},items:[
    {t:"line",ic:"line",nm:"Linea"},{t:"pline",ic:"pline",nm:"Polilinea"},{t:"poly",ic:"poly",nm:"Poligono"},
@@ -2693,8 +2705,15 @@ function dxfOut(){
   g(9,"$PDSIZE");g(40,S.pdrel?-(S.pdsize||4):(S.pdsize||0.2));
   g(9,"$EXTMIN");g(10,b.x1);g(20,b.y1);g(30,0);
   g(9,"$EXTMAX");g(10,b.x2);g(20,b.y2);g(30,0);
+  g(9,"$LIMMIN");g(10,b.x1);g(20,b.y1);
+  g(9,"$LIMMAX");g(10,b.x2);g(20,b.y2);
   g(0,"ENDSEC");
   g(0,"SECTION");g(2,"TABLES");
+  /* la vista salvata nel file: chi lo apre trova gia il disegno a tutto schermo (zoom estensione) */
+  { const q=extBox()||b, vh=Math.max(q.y2-q.y1,(q.x2-q.x1)/1.5,0.01/U().toM)*1.05;
+    g(0,"TABLE");g(2,"VPORT");g(70,1);g(0,"VPORT");g(2,"*ACTIVE");g(70,0);g(10,0);g(20,0);g(11,1);g(21,1);
+    g(12,(q.x1+q.x2)/2);g(22,(q.y1+q.y2)/2);g(13,0);g(23,0);g(14,1);g(24,1);g(15,1);g(25,1);g(16,0);g(26,0);g(36,1);g(17,0);g(27,0);g(37,0);
+    g(40,vh);g(41,1.8);g(42,50);g(43,0);g(44,0);g(50,0);g(51,0);g(71,0);g(72,1000);g(73,1);g(74,3);g(75,0);g(76,0);g(77,0);g(78,0);g(0,"ENDTAB"); }
   const usedLT=new Set(["CONT"]);
   S.layers.forEach(L=>usedLT.add(L.lt||"CONT"));
   S.ents.concat(Object.values(S.blocks||{}).flatMap(B=>B.ents||[])).forEach(e=>{if(e.lt&&LTYPES[e.lt])usedLT.add(e.lt);});
@@ -2965,6 +2984,7 @@ async function cmd(c){
     case "file.new": if(await ui.confirm("Nuovo disegno","Il disegno attuale verrà cancellato. Procedere?","Sì, nuovo","Annulla")){
         pushUndo(); S.ents=[]; S.sel.clear(); S.nextId=1; S.docName=null; S.blocks={}; S.rl={bases:[],obs:[]}; S.geo={ox:0,oy:0,set:false}; S.layers=[{name:"0",aci:7,hex:"#e8e8e8",vis:true,lock:false,lt:"CONT",lw:0.25}]; S.cur=0;
         renderLayers(); renderProps(); zoomExtents(); info(); } break;
+    case "file.riprendi": await riprendi(); break;
     case "file.save": saveAs(docBase()+".cad2d", JSON.stringify({v:4,app:APPN,tstyles:S.tstyles,ltypes:S.ltypes,ltscale:S.ltscale,ents:S.ents,layers:S.layers,view:S.view,unit:S.unit,geo:S.geo,rl:S.rl,blocks:S.blocks,imgs:imgsUsed()},null,1),"application/json"); break;
     case "file.open": openFile(".cad2d,.json,application/json",(t,fn)=>{ try{const o=JSON.parse(t); S.docName=fn;
         pushUndo(); S.ents=o.ents||[]; S.layers=o.layers&&o.layers.length?o.layers:S.layers; S.cur=0;
@@ -3026,7 +3046,7 @@ async function cmd(c){
     case "ord.below": drawOrder("below"); break;
     case "ord.text": drawOrder("text"); break;
     case "ord.hatch": drawOrder("hatch"); break;
-    case "edit.copy": copySel(); break;
+    case "edit.copy": if(!S.sel.size){ copySel(); break; } copySel(); clipWrite(clipOut(S.ents.filter(e=>S.sel.has(e.id))).txt); break;
     case "edit.paste": pasteClip(); break;
     case "edit.sellayer": selByLayer(); break;
     case "edit.simili": selSimili(); break;
@@ -3065,7 +3085,7 @@ async function cmd(c){
     case "topo.piano": tpSetPiano(!TOPO.lib.piano); break;
     case "topo.untrasla": { if(!S.geo.set){ say("Il disegno è già nelle coordinate vere"); break; }
       pushUndo(); const ox=S.geo.ox, oy=S.geo.oy; S.ents.forEach(e=>translateEnt(e,ox,oy)); S.view.cx+=ox; S.view.cy+=oy;
-      S.geo={ox:0,oy:0,set:false}; renderProps(); renderTopoPanel(); draw(); info(); say("Traslazione tolta: il disegno ora è nelle coordinate vere (E "+fmt(ox,0)+", N "+fmt(oy,0)+" rimessi)"); break; }
+      S.geo=Object.assign({},S.geo,{ox:0,oy:0,set:false}); renderProps(); renderTopoPanel(); draw(); info(); say("Traslazione tolta: il disegno ora è nelle coordinate vere (E "+fmt(ox,0)+", N "+fmt(oy,0)+" rimessi)"); break; }
     case "view.phone": phoneModeDialog(); break;
     case "view.fit": fitScreen(true); buildPals(); layoutDocks(); resize(); zoomExtents(); saveCfg(); say("Barre e finestre adattate a questo schermo"); break;
     case "view.autofit": S.autoFit=S.autoFit===false; saveCfg(); say(S.autoFit?"Adattamento automatico allo schermo attivo":"Adattamento automatico allo schermo spento: le barre restano come le metti tu"); break;
@@ -3105,6 +3125,7 @@ async function cmd(c){
     case "tool.finish": if(S.extra.waitSide){S.extra.waitSide=false;S.extra.offEnt=null;} finishTool(); break;
     case "tool.cancel": cancelTool(); break;
     case "view.extents": pushView(); zoomExtents(); info(); break;
+    case "view.zext": { pushView(); zoomEst(); info(); const b=extBox(); say(b?"Zoom estensione \u2014 ingombro "+fus(b.x2-b.x1)+" x "+fus(b.y2-b.y1):"Il disegno \u00e8 vuoto"); } break;
     case "view.zin": pushView(); zoomAt(W/2,H/2,1.25); info(); break;
     case "view.zout": pushView(); zoomAt(W/2,H/2,1/1.25); info(); break;
     case "view.zwin": setTool("zwin"); break;
@@ -3253,7 +3274,7 @@ async function updInstall(){
 }
 function installHelp(){
   ui.html('<h3>Come tenerlo sul PC, senza internet</h3>'+
-  '<p><b>Modo 1 — file singolo (funziona sempre).</b> Salva il file <b>AgrimensorAM_V1.2.html</b> in una cartella del computer, per esempio in Documenti. '+
+  '<p><b>Modo 1 — file singolo (funziona sempre).</b> Salva il file <b>AgrimensorAM_V1.4.html</b> in una cartella del computer, per esempio in Documenti. '+
   'Fai doppio clic: si apre in Chrome o Edge e funziona anche senza collegamento a internet, perché tutto il programma è dentro quel file. '+
   'Per averlo sul desktop: tasto destro sul file &gt; <i>Invia a</i> &gt; <i>Desktop (crea collegamento)</i>.</p>'+
   '<p><b>Modo 2 — app web installabile (PC, Android e iPad).</b> Nella cartella della versione c\'è la cartella <b>App web</b>: si mette una volta su GitHub Pages '+
@@ -3757,8 +3778,9 @@ function placeStep(p,typed){
 }
 function placeFinish(list,o){
   if(!list.length) return say("Niente da inserire");
-  pushUndo(); S.sel.clear();
+  pushUndo(); if(o.pre) S.undo[S.undo.length-1]=o.pre; S.sel.clear(); const gr=o.pre?list.map(c=>{ const g=c.grp; delete c.grp; return g; }):null, g0=gr?newGrp():0;
   const made=list.map(c=>{ delete c.id; if(c.layer===undefined) c.layer=o.layer!==undefined?o.layer:S.cur; if(!c._same) Object.defineProperty(c,"_same",{value:true,enumerable:false,writable:true}); const e=addEnt(c); return e; });
+  if(gr){ const gm={}; let n=g0; made.forEach((e,i)=>{ if(gr[i]) e.grp=gm[gr[i]]||(gm[gr[i]]=n++); }); }
   if(o.back){ const ids=new Set(made.map(e=>e.id)); S.ents=made.concat(S.ents.filter(e=>!ids.has(e.id))); }
   made.forEach(e=>S.sel.add(e.id));
   renderLayers(); renderProps(); draw(); info(); say((o.msg||"Inserito")+" — "+made.length+(made.length===1?" oggetto":" oggetti")+" (Ctrl+Z per tornare indietro)");
@@ -3933,7 +3955,7 @@ function clipOut(list){
   const L=[], g=(c,v)=>{ L.push(String(c)); L.push(String(v)); }, n=v=>(+v).toFixed(6).replace(/\.?0+$/,"")||"0";
   const ents=clipFlatten(list), off=S.geo&&S.geo.set?{x:S.geo.ox,y:S.geo.oy}:{x:0,y:0};
   const used=[...new Set(ents.map(e=>e.layer||0))];
-  g(999,"AGRIMENSOR-APPUNTI 1 "+CADVER);
+  g(999,"AGRIMENSOR-APPUNTI 1 "+CADVER+(S.clip&&S.clip.id?" #"+S.clip.id:""));
   g(0,"SECTION"); g(2,"TABLES"); g(0,"TABLE"); g(2,"LAYER");
   used.forEach(i=>{ const l=S.layers[i]||S.layers[0]; g(0,"LAYER"); g(2,l.name); g(70,0); g(62,l.aci||7); g(6,"CONTINUOUS"); });
   g(0,"ENDTAB"); g(0,"TABLE"); g(2,"STYLE");
@@ -3990,8 +4012,8 @@ async function pasteFromAutocad(mode){
 document.addEventListener("copy",ev=>{
   if(/input|textarea/i.test((ev.target&&ev.target.tagName)||"")) return;
   if(modal.classList.contains("show")||!S.sel.size) return;
-  const o=clipOut(S.ents.filter(e=>S.sel.has(e.id))); ev.clipboardData.setData("text/plain",o.txt); ev.preventDefault(); S.extra.copyEv=true;
-  say(o.n+" oggetti copiati — Ctrl+V qui, oppure in AutoCAD menu Agrimensor › Incolla da Agrimensor");
+  copySel(); const o=clipOut(S.ents.filter(e=>S.sel.has(e.id))); ev.clipboardData.setData("text/plain",o.txt); ev.preventDefault(); S.extra.copyEv=true;
+  say(o.n+" oggetti copiati — Ctrl+V qui o in un'altra finestra di AgrimensorAM, oppure in AutoCAD menu Agrimensor › Incolla da Agrimensor");
 });
 document.addEventListener("paste",ev=>{
   S.extra.pasteEv=true;
@@ -3999,7 +4021,7 @@ document.addEventListener("paste",ev=>{
   if(modal.classList.contains("show")) return;
   const cd=ev.clipboardData; if(!cd) return;
   const t=cd.getData("text/plain");
-  if(isClipDxf(t)){ ev.preventDefault(); pasteDxfText(t,"base"); return; }
+  if(isClipDxf(t)){ ev.preventDefault(); const m=clipMark(t), C=m&&clipLast(); if(C&&C.id===m) pasteClip(); else pasteDxfText(t,"base"); return; }
   const it=[...(cd.items||[])].find(x=>x.kind==="file"&&/^image\//.test(x.type));
   if(it){ ev.preventDefault(); const f=it.getAsFile(); if(f){ const nf=new File([f],"immagine incollata.png",{type:f.type}); rasterImportCmd([nf]); } return; }
   ev.preventDefault(); pasteClip();
@@ -4413,14 +4435,14 @@ function symEntities(key,at,ang){
     return e;
   });
 }
-function symDialog(){
-  let h='<h3>Simboli</h3><p>Scegli il simbolo, poi clicca sul disegno il punto di inserimento e un secondo punto per l\'orientamento.</p>'+
+function symOld(){ S.extra.symTab="altri";
+  let h=symTabs("altri")+'<p>Scegli il simbolo, poi clicca sul disegno il punto di inserimento e un secondo punto per l\'orientamento.</p>'+
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px">';
   Object.keys(SYMS).forEach(k=>{h+='<button data-sy="'+k+'" style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:12px">'+SYMS[k].nm+'</button>';});
   h+='</div><div class="mbtns"><button id="mc">Annulla</button></div>';
   mbox.innerHTML=h; modal.classList.add("show");
   mbox.querySelector("#mc").onclick=()=>ui.close();
-  mbox.querySelectorAll("[data-sy]").forEach(b=>b.onclick=()=>{
+  symTabsOn(); mbox.querySelectorAll("[data-sy]").forEach(b=>b.onclick=()=>{
     S.extra.sym=b.dataset.sy; ui.close(); S.tool="sym"; S.pts=[]; paintTools(); promptNow();
     say("Simbolo "+SYMS[S.extra.sym].nm+" — clicca il punto di inserimento");
   });
@@ -4516,126 +4538,196 @@ function layerDialog(i){
 /* ============================================================
    TAVOLA: stampa in scala con cartiglio (SVG)
    ============================================================ */
-const SHEETS={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]};
-const SCALES=[10,20,25,50,100,200,500,1000,2000];
+const SHEETS={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]};
+const SCALES=[10,20,25,50,100,200,500,1000,2000,5000,10000];
+/* ---------- penne: spessore, colore e tipo di linea assegnati al colore ---------- */
+const PENW=[0.05,0.09,0.10,0.13,0.15,0.18,0.20,0.25,0.30,0.35,0.40,0.50,0.60,0.70,0.80,1.00,1.20,1.40,2.00];
+const PRT={st:{},setups:{},tables:{}};
+const PRT_DEF={dev:"pdf",sheet:"A4",land:true,copies:1,area:"ext",cen:true,ox:0,oy:0,fit:true,std:true,scale:100,pen:"",olw:true,frame:true,mg:10,cartOn:true,cartW:185,cartH:40};
+const aciOf=e=>e.col?(e.aci||hexAci(e.col)):(lay(e).aci||hexAci(lay(e).hex));
+const isWipe=c=>/^#fffffe$/i.test(c||"");
+function penOf(t,aci){ if(!t) return null; if(t==="*nero") return {c:"nero"}; if(t==="*grigi") return {c:"grigio"}; const T=PRT.tables[t]; return T&&T[aci]||null; }
+function penCol(hex,p){ if(isWipe(hex)) return hex; let h=/^#(e8e8e8|f{6})$/i.test(hex)?"#111111":hex; if(!p) return h;
+  if(p.c==="nero") h="#000000"; else if(p.c==="grigio"){ const n=parseInt(h.slice(1),16), g=Math.round(((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11), x=g.toString(16).padStart(2,"0"); h="#"+x+x+x; } else if(p.c&&p.c[0]==="#") h=p.c;
+  if(p.r!==undefined&&p.r<100){ const n=parseInt(h.slice(1),16), k=p.r/100; h="#"+[(n>>16)&255,(n>>8)&255,n&255].map(v=>Math.round(255-(255-v)*k).toString(16).padStart(2,"0")).join(""); } return h; }
 function svgDoc(opt){
   opt=opt||{};
-  const b=bboxAll()||{x1:0,y1:0,x2:1,y2:1};
+  const wn=opt.win||null, b=wn||bboxAll(S.ents.filter(e=>lay(e).vis))||{x1:0,y1:0,x2:1,y2:1};
   const mg=opt.margin!==undefined?opt.margin:10;
-  const cart=opt.cart||null, cartW=185, cartH=40;
+  const cart=opt.cart||null;
   let SW,SH;
   if(opt.sheet&&SHEETS[opt.sheet]){ const sz=SHEETS[opt.sheet];
     SW=opt.land===false?sz[1]:sz[0]; SH=opt.land===false?sz[0]:sz[1]; }
-  let scale=opt.scale;
+  const cartW=Math.min(opt.cartW||185,SW?SW-mg*2:1e9), cartH=Math.min(opt.cartH||40,SH?(SH-mg*2)*.6:1e9), cK=Math.min(cartW/185,cartH/40);
+  let scale=opt.scale, std=true;
   const wu=(b.x2-b.x1)||1, hu=(b.y2-b.y1)||1;
-  if(scale==="fit"||!scale){
-    if(SW){ const aw=SW-mg*2-4, ah=SH-mg*2-(cart?cartH+4:0)-4;
-      scale=SCALES.find(k=>wu*U().toM*1000/k<=aw && hu*U().toM*1000/k<=ah)||SCALES[SCALES.length-1];
+  if(scale==="fit"||scale==="fitx"||!scale){
+    if(SW){ const g=opt.frame===false?0:4, aw=SW-mg*2-g, ah=SH-mg*2-(cart?cartH+4:0)-g, kx=Math.max(wu*U().toM*1000/aw,hu*U().toM*1000/ah);
+      const s0=scale==="fitx"?null:SCALES.find(k=>k>=kx*(1-1e-9)); scale=s0||kx; std=!!s0;
     } else scale=100;
   }
   const mmU=U().toM*1000/scale;
   const dw=wu*mmU, dh=hu*mmU;
   if(!SW){ SW=dw+mg*2; SH=dh+mg*2; }
   const ax=mg, ay=mg, aw=SW-mg*2, ah=SH-mg*2-(cart?cartH+4:0);
-  const ox=ax+(aw-dw)/2, oy=ay+(ah-dh)/2;
+  const ox=opt.center===false?ax+(opt.ox||0):ax+(aw-dw)/2, oy=opt.center===false?SH-mg-dh-(opt.oy||0):ay+(ah-dh)/2;
+  const over=opt.sheet&&(ox<mg-.05||oy<mg-.05||ox+dw>SW-mg+.05||oy+dh>SH-mg+.05);
   const X=x=>fmt(ox+(x-b.x1)*mmU,3), Y=y=>fmt(oy+(b.y2-y)*mmU,3);
   const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   const o=['<svg xmlns="http://www.w3.org/2000/svg" width="'+fmt(SW,2)+'mm" height="'+fmt(SH,2)+'mm" viewBox="0 0 '+fmt(SW,2)+' '+fmt(SH,2)+'">',
            '<rect width="100%" height="100%" fill="#ffffff"/>'];
-  const colOf=e=>{const c=e.col||lay(e).hex; return /^#(e8e8e8|f{6})$/i.test(c)?"#111111":c;};
-  const dashOf=e=>{const t=LTYPES[entLT(e)]; if(!t||!t.pat.length) return "";
+  /* il disegno resta dentro la finestra scelta e dentro i margini del foglio */
+  if(opt.sheet){ const c1=Math.max(mg,wn?ox:mg), c2=Math.max(mg,wn?oy:mg), c3=Math.min(SW-mg,wn?ox+dw:1e9), c4=Math.min(SH-mg,wn?oy+dh:1e9), r=[c1,c2,Math.max(0,c3-c1),Math.max(0,c4-c2)].map(v=>fmt(v,3));
+    o.push('<defs><clipPath id="amclip"><rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'"/></clipPath></defs>','<g clip-path="url(#amclip)" data-clip="'+r.join(" ")+'">'); }
+  const pen=e=>penOf(opt.pen,aciOf(e));
+  const colOf=e=>penCol(e.col||lay(e).hex,pen(e));
+  const lwOfE=e=>{ const p=pen(e); return p&&p.w?p.w:(opt.olw===false?0.13:entLW(e)); };
+  const dashOf=e=>{const p=pen(e), t=LTYPES[p&&p.lt||entLT(e)]; if(!t||!t.pat.length) return "";
     return ' stroke-dasharray="'+t.pat.map(v=>fmt(v*S.ltscale*(e.lts||1)/scale,2)).join(" ")+'"';};
   const put=e=>{
     if(!lay(e).vis) return;
-    if(isFlat(e)){ flatEnt(e,bboxAll()).forEach(x=>{ x.layer=e.layer; put(x); }); return; }
-    const c=colOf(e), sw=' stroke="'+c+'" stroke-width="'+fmt(e.gw?Math.max(entLW(e),e.gw*mmU):entLW(e),2)+'" fill="none"'+dashOf(e);
+    if(isFlat(e)){ flatEnt(e,wn||bboxAll()).forEach(x=>{ x.layer=e.layer; put(x); }); return; }
+    const c=colOf(e), lw=lwOfE(e), sw=' stroke="'+c+'" stroke-width="'+fmt(e.gw?Math.max(lw,e.gw*mmU):lw,2)+'" fill="none"'+dashOf(e);
     if(e.type==="line") o.push('<line x1="'+X(e.x1)+'" y1="'+Y(e.y1)+'" x2="'+X(e.x2)+'" y2="'+Y(e.y2)+'"'+sw+'/>');
     else if(e.type==="pline") o.push('<poly'+(e.closed?"gon":"line")+' points="'+e.pts.map(p=>X(p[0])+","+Y(p[1])).join(" ")+'"'+sw+'/>');
     else if(e.type==="circle") o.push('<circle cx="'+X(e.cx)+'" cy="'+Y(e.cy)+'" r="'+fmt(e.r*mmU,3)+'"'+sw+'/>');
     else if(e.type==="arc"){const s=norm(e.a2-e.a1),big=s>Math.PI?1:0;
       o.push('<path data-arc="'+X(e.cx)+' '+Y(e.cy)+' '+fmt(e.r*mmU,4)+' '+fmt(e.a1,6)+' '+fmt(e.a2,6)+'" d="M '+X(e.cx+e.r*Math.cos(e.a1))+' '+Y(e.cy+e.r*Math.sin(e.a1))+' A '+fmt(e.r*mmU,3)+' '+fmt(e.r*mmU,3)+' 0 '+big+' 0 '+X(e.cx+e.r*Math.cos(e.a2))+' '+Y(e.cy+e.r*Math.sin(e.a2))+'"'+sw+'/>');}
-    else if(e.type==="point") o.push('<path d="M '+X(e.x)+' '+fmt(+Y(e.y)-1,2)+' v 2 M '+fmt(+X(e.x)-1,2)+' '+Y(e.y)+' h 2" stroke="'+c+'" stroke-width="0.2"/>');
+    else if(e.type==="point") o.push('<path d="M '+X(e.x)+' '+fmt(+Y(e.y)-1,2)+' v 2 M '+fmt(+X(e.x)-1,2)+' '+Y(e.y)+' h 2" stroke="'+c+'" stroke-width="0.2" fill="none"/>');
     else if(e.type==="image"){ const d=S.imgs[e.img]; if(d){ const F=imgFrame(e), A=[+X(F[0].x),+Y(F[0].y)], C=[+X(F[2].x),+Y(F[2].y)], D=[+X(F[3].x),+Y(F[3].y)];
       o.push('<image data-img="'+e.img+'" x="0" y="0" width="1" height="1" preserveAspectRatio="none" opacity="'+fmt(e.op==null?1:e.op,2)+'" transform="matrix('+
         [C[0]-D[0],C[1]-D[1],A[0]-D[0],A[1]-D[1],D[0],D[1]].map(v=>fmt(v,4)).join(" ")+')" href="'+d.src+'"/>'); } }
     else if(e.type==="text"){ const F=fontOf(e), r=rad(e.rot||0);
       txtLines(e).forEach((l,i)=>{ const d=i*e.h*1.5, sh=e.al?txOff(e,textW(Object.assign({},e,{t:l}))):0, tx=e.x+d*Math.sin(r)+sh*Math.cos(r), ty=e.y-d*Math.cos(r)+sh*Math.sin(r);
       o.push('<text x="'+X(tx)+'" y="'+Y(ty)+'" font-family="'+F.css.replace(/"/g,"'")+'" data-pdf="'+F.pdf+'" font-size="'+fmt(e.h*mmU,2)+'" fill="'+c+'"'+(e.b?' font-weight="bold"':'')+(e.i?' font-style="italic"':'')+
-      (e.wf||e.ob?' data-wf="'+(e.wf||1)+'" data-ob="'+(e.ob||0)+'" transform="rotate('+fmt(-(e.rot||0),3)+' '+X(tx)+' '+Y(ty)+') translate('+X(tx)+' '+Y(ty)+') skewX('+fmt(-(e.ob||0),3)+') scale('+(e.wf||1)+' 1) translate(-'+X(tx)+' -'+Y(ty)+')"':(e.rot)?' transform="rotate('+fmt(-e.rot,2)+' '+X(tx)+' '+Y(ty)+')"':'')+'>'+esc(l)+'</text>'); }); }
+      (e.wf||e.ob?' data-wf="'+(e.wf||1)+'" data-ob="'+(e.ob||0)+'" transform="rotate('+fmt(-(e.rot||0),3)+' '+X(tx)+' '+Y(ty)+') translate('+X(tx)+' '+Y(ty)+') skewX('+fmt(-(e.ob||0),3)+') scale('+(e.wf||1)+' 1) translate('+fmt(-X(tx),3)+' '+fmt(-Y(ty),3)+')"':(e.rot)?' transform="rotate('+fmt(-e.rot,2)+' '+X(tx)+' '+Y(ty)+')"':'')+'>'+esc(l)+'</text>'); }); }
     else if(e.type==="hatch"){
       if(e.pat==="SOLID") o.push('<polygon points="'+e.pts.map(p=>X(p[0])+","+Y(p[1])).join(" ")+'" fill="'+c+'" stroke="none"/>');
-      else hatchLines(e).forEach(sg=>o.push('<line x1="'+X(sg[0].x)+'" y1="'+Y(sg[0].y)+'" x2="'+X(sg[1].x)+'" y2="'+Y(sg[1].y)+'" stroke="'+c+'" stroke-width="'+fmt(Math.max(0.09,entLW(e)*0.7),2)+'"/>'));
+      else hatchLines(e).forEach(sg=>o.push('<line x1="'+X(sg[0].x)+'" y1="'+Y(sg[0].y)+'" x2="'+X(sg[1].x)+'" y2="'+Y(sg[1].y)+'" stroke="'+c+'" stroke-width="'+fmt(Math.max(0.09,lw*0.7),2)+'"/>'));
     }
-    else if(e.type==="dim"){ (e.mode==="rad"||e.mode==="dia"||e.mode==="ang"?explodeDimSpecial(e):explodeEnt(e)).forEach(x=>{x.layer=e.layer;x.col=e.col;put(x);}); }
+    else if(e.type==="dim"){ (e.mode==="rad"||e.mode==="dia"||e.mode==="ang"?explodeDimSpecial(e):explodeEnt(e)).forEach(x=>{x.layer=e.layer;x.col=e.col;x.aci=e.aci;put(x);}); }
     else if(e.type==="insert"){ blkEnts(e).forEach(put); }
   };
-  S.ents.forEach(put);
+  S.ents.forEach(e=>{ if(wn&&/^(line|pline|circle|arc|point|hatch|image|insert)$/.test(e.type)){ const q=bboxEnt(e); if(q.x2<wn.x1||q.x1>wn.x2||q.y2<wn.y1||q.y1>wn.y2) return; } put(e); });
+  if(opt.sheet) o.push("</g>");
   if(opt.frame!==false){
     o.push('<rect x="'+fmt(mg,2)+'" y="'+fmt(mg,2)+'" width="'+fmt(SW-mg*2,2)+'" height="'+fmt(SH-mg*2,2)+'" fill="none" stroke="#111111" stroke-width="0.5"/>');
   }
   if(cart){
-    const cx=SW-mg-cartW, cy=SH-mg-cartH;
-    o.push('<rect x="'+fmt(cx,2)+'" y="'+fmt(cy,2)+'" width="'+cartW+'" height="'+cartH+'" fill="#ffffff" stroke="#111111" stroke-width="0.5"/>');
-    o.push('<line x1="'+fmt(cx,2)+'" y1="'+fmt(cy+16,2)+'" x2="'+fmt(cx+cartW,2)+'" y2="'+fmt(cy+16,2)+'" stroke="#111111" stroke-width="0.3"/>');
-    o.push('<line x1="'+fmt(cx,2)+'" y1="'+fmt(cy+28,2)+'" x2="'+fmt(cx+cartW,2)+'" y2="'+fmt(cy+28,2)+'" stroke="#111111" stroke-width="0.3"/>');
-    o.push('<line x1="'+fmt(cx+120,2)+'" y1="'+fmt(cy+28,2)+'" x2="'+fmt(cx+120,2)+'" y2="'+fmt(cy+cartH,2)+'" stroke="#111111" stroke-width="0.3"/>');
-    const tx=(x,y,t,sz,bold)=>o.push('<text x="'+fmt(x,2)+'" y="'+fmt(y,2)+'" font-family="Arial" font-size="'+sz+'" fill="#111111"'+(bold?' font-weight="bold"':'')+'>'+esc(t)+'</text>');
-    tx(cx+3,cy+6.5,cart.ente||"",3.2,true);
-    tx(cx+3,cy+12.5,cart.loc||"",2.8);
-    tx(cx+3,cy+22.5,cart.ogg||"",3.6,true);
-    tx(cx+3,cy+33,"Scala  1:"+scale,3);
-    tx(cx+3,cy+38,"Data  "+(cart.data||""),3);
-    tx(cx+123,cy+33,"Tavola  "+(cart.tav||""),3);
-    tx(cx+123,cy+38,(cart.red||""),3);
+    /* il cartiglio si ridimensiona: le righe seguono larghezza e altezza, i caratteri la misura piu piccola */
+    const cx=SW-mg-cartW, cy=SH-mg-cartH, kx=cartW/185, ky=cartH/40, ln=(x1,y1,x2,y2)=>o.push('<line x1="'+fmt(cx+x1*kx,2)+'" y1="'+fmt(cy+y1*ky,2)+'" x2="'+fmt(cx+x2*kx,2)+'" y2="'+fmt(cy+y2*ky,2)+'" stroke="#111111" stroke-width="0.3"/>');
+    o.push('<rect x="'+fmt(cx,2)+'" y="'+fmt(cy,2)+'" width="'+fmt(cartW,2)+'" height="'+fmt(cartH,2)+'" fill="#ffffff" stroke="#111111" stroke-width="0.5"/>');
+    ln(0,16,185,16); ln(0,28,185,28); ln(120,28,120,40);
+    const tx=(x,y,t,sz,bold,mx)=>{ t=String(t); let z=sz*cK; const w=t.length*z*(bold?.6:.54), m=mx*kx-6*kx; if(w>m) z*=m/w; o.push('<text x="'+fmt(cx+x*kx,2)+'" y="'+fmt(cy+y*ky,2)+'" font-family="Arial" font-size="'+fmt(z,3)+'" fill="#111111"'+(bold?' font-weight="bold"':'')+'>'+esc(t)+'</text>'); };
+    tx(3,6.5,cart.ente||"",3.2,true,185);
+    tx(3,12.5,cart.loc||"",2.8,false,185);
+    tx(3,22.5,cart.ogg||"",3.6,true,185);
+    tx(3,33,std?"Scala  1:"+fmt(scale,2).replace(".",","):"Fuori scala (adattata al foglio)",3,false,120);
+    tx(3,38,"Data  "+(cart.data||""),3,false,120);
+    tx(123,33,"Tavola  "+(cart.tav||""),3,false,62);
+    tx(123,38,(cart.red||""),3,false,62);
   }
   o.push("</svg>");
-  return {svg:o.join("\n"),scale,SW,SH};
+  return {svg:o.join("\n"),scale,SW,SH,std,over};
 }
-function printDialog(){
-  const c=S.extra.cart||{ente:"ASL NAPOLI 3 SUD",loc:"",ogg:"",tav:"1",data:new Date().toLocaleDateString("it-IT"),red:""};
-  mbox.innerHTML='<h3>Stampa e PDF in scala</h3>'+
-   '<div class="prow"><label>Formato</label><select id="pS">'+Object.keys(SHEETS).map(k=>'<option value="'+k+'"'+((S.extra.sheet||"A4")===k?" selected":"")+'>'+k+'</option>').join("")+'</select>'+
-   '<select id="pO"><option value="1">Orizzontale</option><option value="0">Verticale</option></select></div>'+
-   '<div class="prow"><label>Scala</label><select id="pSc"><option value="fit">Adatta al foglio</option>'+
-     SCALES.map(k=>'<option value="'+k+'"'+((S.extra.scale||0)==k?" selected":"")+'>1:'+k+'</option>').join("")+'</select></div>'+
-   '<label class="osrow c2"><input type="checkbox" id="pC" checked><span>Metti il cartiglio in basso a destra</span></label>'+
-   '<div id="pFields">'+
-     '<div class="prow"><label>Ente</label><input id="fE" value="'+esc2(c.ente)+'"></div>'+
-     '<div class="prow"><label>Località</label><input id="fL" value="'+esc2(c.loc)+'"></div>'+
-     '<div class="prow"><label>Oggetto</label><input id="fO" value="'+esc2(c.ogg)+'"></div>'+
-     '<div class="prow"><label>Tavola</label><input id="fT" value="'+esc2(c.tav)+'"></div>'+
-     '<div class="prow"><label>Data</label><input id="fD" value="'+esc2(c.data)+'"></div>'+
-     '<div class="prow"><label>Redattore</label><input id="fR" value="'+esc2(c.red)+'"></div>'+
-   '</div>'+
-   '<p style="color:#9aa3ae;font-size:12px"><b>Stampa</b> apre la finestra di stampa di Windows: lì scegli una delle stampanti del PC (anche Microsoft Print to PDF). '+
-   '<b>Salva PDF</b> crea direttamente il PDF vettoriale, grande come il foglio. In stampa tieni sempre la scala al 100% (non "adatta alla pagina").</p>'+
-   '<div class="mbtns"><button id="mc">Annulla</button><button id="mv">Salva SVG</button><button id="mp">Salva PDF</button><button class="pri" id="mo">Stampa...</button></div>';
-  modal.classList.add("show");
-  mbox.querySelector("#pO").value=(S.extra.land===false?"0":"1");
-  mbox.querySelector("#pC").onchange=e=>{mbox.querySelector("#pFields").style.display=e.target.checked?"":"none";};
-  mbox.querySelector("#mc").onclick=()=>ui.close();
-  const go=async(how)=>{
-    const sheet=mbox.querySelector("#pS").value, land=mbox.querySelector("#pO").value==="1";
-    const sv=mbox.querySelector("#pSc").value, scale=sv==="fit"?"fit":parseInt(sv);
-    const wantCart=mbox.querySelector("#pC").checked;
-    const cc={ente:mbox.querySelector("#fE").value,loc:mbox.querySelector("#fL").value,ogg:mbox.querySelector("#fO").value,
-              tav:mbox.querySelector("#fT").value,data:mbox.querySelector("#fD").value,red:mbox.querySelector("#fR").value};
-    S.extra.cart=cc; S.extra.sheet=sheet; S.extra.land=land; S.extra.scale=sv==="fit"?0:scale; saveCfg();
-    const r=svgDoc({sheet,land,scale,cart:wantCart?cc:null});
-    ui.close();
-    const base="tavola_"+sheet+"_1_"+r.scale;
-    if(how==="svg"){ await saveAs(base+".svg", r.svg, "image/svg+xml"); say("Tavola SVG creata in scala 1:"+r.scale+" su foglio "+sheet); }
-    else if(how==="pdf"){ await saveAs(base+".pdf", pdfFromSheet(r), "application/pdf"); say("PDF creato in scala 1:"+r.scale+" su foglio "+sheet); }
-    else printSheet(r);
-  };
-  mbox.querySelector("#mo").onclick=()=>go("print");
-  mbox.querySelector("#mp").onclick=()=>go("pdf");
-  mbox.querySelector("#mv").onclick=()=>go("svg");
-}
-function esc2(t){return String(t||"").replace(/"/g,"&quot;");}
-document.addEventListener("keydown",ev=>{ if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&!ev.altKey&&(ev.key==="p"||ev.key==="P")){ ev.preventDefault(); ev.stopPropagation(); printDialog(); } },true);
 
-/* ---------- stampa con le stampanti del PC ---------- */
+/* ============================================================
+   V1.3 — STAMPA come in AutoCAD
+   ============================================================ */
+/* stampanti del PC: le legge il piccolo programma "Stampanti.ps1" che si apre insieme all'icona */
+const PONTE={port:0,k:"",ok:false,list:[],def:"",fg:{}};
+async function ponte(cmdN,f,body){ const h=["k="+PONTE.k,"cmd="+cmdN].concat(Object.keys(f||{}).map(i=>i+"="+String(f[i]).replace(/[\r\n]+/g," "))).join("\n");
+  const r=await fetch("http://127.0.0.1:"+PONTE.port+"/",{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:h+"\n\n"+(body||"")}); const j=await r.json(); if(!j.ok) throw new Error(j.err||"errore"); return j; }
+async function ponteOn(){ if(!PONTE.port) return false; try{ const j=await ponte("lista"); PONTE.ok=true; PONTE.list=j.list; PONTE.def=j.def; }catch(e){ PONTE.ok=false; PONTE.list=[]; } return PONTE.ok; }
+{ const m=/[#&]st=(\d{2,5})\.([0-9a-f]{16,64})/.exec(location.hash||""); if(m){ PONTE.port=+m[1]; PONTE.k=m[2]; ponteOn(); setInterval(()=>{ ponte("ciao").catch(()=>{}); },240000);
+  window.addEventListener("pagehide",()=>{ try{ navigator.sendBeacon("http://127.0.0.1:"+PONTE.port+"/","k="+PONTE.k+"\ncmd=addio\n\n"); }catch(e){} }); } }
+function prtState(){ const c=S.extra.cart||PRT.st.cart||{ente:"ASL NAPOLI 3 SUD",loc:"",ogg:"",tav:"1",data:new Date().toLocaleDateString("it-IT"),red:""}; const s=Object.assign({},PRT_DEF,PRT.st,{cart:Object.assign({},c)}); if(!SHEETS[s.sheet]) s.sheet="A4"; if(s.pen&&s.pen[0]!=="*"&&!PRT.tables[s.pen]) s.pen=""; return s; }
+function prtWin(){ const w=S.extra.pwin; if(!w) return null; const b=bboxAll(); return b&&w.x1<b.x2&&w.x2>b.x1&&w.y1<b.y2&&w.y2>b.y1?w:null; }
+function prtDoc(s){ let win=null; if(s.area==="win") win=prtWin(); else if(s.area==="view"){ const a=s2w(0,H), b=s2w(W,0); win={x1:a.x,y1:a.y,x2:b.x,y2:b.y}; }
+  return svgDoc({sheet:s.sheet,land:s.land,scale:s.fit?(s.std?"fit":"fitx"):s.scale,cart:s.cartOn?s.cart:null,cartW:s.cartW,cartH:s.cartH,win,center:s.cen,ox:s.ox,oy:s.oy,pen:s.pen,olw:s.olw,frame:s.frame,margin:s.mg}); }
+const svgUrl=v=>URL.createObjectURL(new Blob([v],{type:"image/svg+xml"}));
+function prtSave(s){ PRT.st=JSON.parse(JSON.stringify(s)); S.extra.cart=Object.assign({},s.cart); S.extra.sheet=s.sheet; S.extra.land=s.land; S.extra.scale=s.fit?0:s.scale; saveCfg(); }
+function printDialog(keep){ const s=keep||prtState(); if(s.area==="win"&&!prtWin()) s.area="ext";
+  const op=(L,v)=>L.map(a=>'<option value="'+escH(String(a[0]))+'"'+(String(a[0])===String(v)?" selected":"")+(a[2]?" disabled":"")+'>'+escH(a[1])+'</option>').join(""), row=(l,h)=>'<div class="prow"><label>'+l+'</label>'+h+'</div>', chk=(id,t,v)=>'<label class="osrow c2"><input type="checkbox" id="'+id+'"'+(v?" checked":"")+'><span>'+t+'</span></label>', fs=(t,h)=>'<fieldset class="gf"><legend>'+t+'</legend>'+h+'</fieldset>', n1=v=>fmt(v,2).replace(".",",");
+  const devs=()=>[["pdf","PDF - salva il file (stampante virtuale)"],...PONTE.list.map(p=>["p:"+p,p]),["win","Finestra di stampa di Windows..."],["svg","SVG - salva il file"]];
+  if(s.dev.slice(0,2)==="p:"&&PONTE.list.indexOf(s.dev.slice(2))<0&&!PONTE.port) s.dev="pdf";
+  const tabs=()=>[["","Nessuna: come nel disegno"],["*nero","Monocromatica: tutto nero"],["*grigi","Scala di grigi"],...Object.keys(PRT.tables).map(k=>[k,k])];
+  mbox.innerHTML='<h3>Stampa</h3><div class="prt"><div>'+
+   fs("Impostazione di pagina",row("Nome",'<select id="pN">'+op([["","<Ultima stampa>"],...Object.keys(PRT.setups).map(k=>[k,k])],"")+'</select><button class="lnk" id="pNa">Aggiungi...</button><button class="lnk" id="pNx">Elimina</button>'))+
+   fs("Stampante / plotter",'<div class="prv"><div>'+row("Nome",'<select id="pD"></select>')+'<p class="note" id="pDn"></p>'+row("Foglio",'<select id="pS">'+op(Object.keys(SHEETS).map(k=>[k,k+"  ("+SHEETS[k][1]+" x "+SHEETS[k][0]+" mm)"]),s.sheet)+'</select>')+row("Copie",'<input id="pQ" value="'+s.copies+'">')+'</div><div class="prm"><div id="pM"></div><span class="note" id="pMn"></span></div></div>')+
+   '<div class="pr2">'+fs("Area di stampa",row("Stampa",'<select id="pA">'+op([["ext","Tutto il disegno"],["win","Finestra"],["view","Quello che vedo"]],s.area)+'</select>')+'<button class="pbt" id="pW">Scegli finestra &lt;</button><p class="note" id="pWn"></p>')+
+   fs("Scala di stampa",chk("pF","Adatta al foglio",s.fit)+'<div id="pFs">'+chk("pFt","con una scala intera (1:50, 1:100...)",s.std)+'</div><div id="pFm">'+row("Scala",'<select id="pK">'+op([...SCALES.map(k=>[k,"1:"+k]),["x","Altra..."]],SCALES.includes(s.scale)?s.scale:"x")+'</select>')+'<div id="pKr">'+row("1 :",'<input id="pKx" value="'+n1(s.scale)+'">')+'</div></div><p class="note" id="pFn"></p>')+'</div>'+
+   fs("Posizione sul foglio",'<div class="pr2">'+chk("pC","<b>Stampa centrata</b>",s.cen)+'<div id="pCo">'+row("X",'<input id="pX" value="'+n1(s.ox)+'"><span class="u">mm da sinistra</span>')+row("Y",'<input id="pY" value="'+n1(s.oy)+'"><span class="u">mm dal basso</span>')+'</div></div>')+
+   '</div><div>'+
+   fs("Penne: spessori assegnati ai colori",'<div class="prow"><select id="pP" style="flex:1"></select><button class="pbt" id="pPe">Modifica...</button></div>'+chk("pL","Stampa gli spessori degli oggetti",s.olw)+'<p class="note">Se a un colore dai uno spessore nelle penne, vale quello per tutte le linee di quel colore.</p>')+
+   fs("Orientamento",'<div class="pr2"><label class="osrow c2"><input type="radio" name="pO" value="0"'+(s.land?"":" checked")+'><span>Verticale</span></label><label class="osrow c2"><input type="radio" name="pO" value="1"'+(s.land?" checked":"")+'><span>Orizzontale</span></label></div>')+
+   fs("Bordo del foglio",'<div class="pr2">'+chk("pB","Stampa la cornice",s.frame)+row("Margine",'<input id="pG" value="'+n1(s.mg)+'"><span class="u">mm</span>')+'</div>')+
+   fs("Testata (cartiglio)",chk("pT","<b>Stampa la testata</b>",s.cartOn)+'<div id="pTb"><div class="prow"><label>Misura</label><input id="tW" value="'+n1(s.cartW)+'"><span class="u">x</span><input id="tH" value="'+n1(s.cartH)+'"><span class="u">mm</span></div><div class="prow"><label></label><input type="range" id="tR" min="30" max="200" step="5" value="'+Math.round(s.cartW/1.85)+'"><span class="u" id="tRv"></span></div>'+
+     [["ente","Ente"],["loc","Localit\u00e0"],["ogg","Oggetto"],["tav","Tavola"],["data","Data"],["red","Redattore"]].map(f=>row(f[1],'<input data-tf="'+f[0]+'" value="'+escH(s.cart[f[0]]||"").replace(/"/g,"&quot;")+'">')).join("")+'</div>')+
+   '</div></div><p class="note" id="pE" style="color:var(--ir)"></p><div class="mbtns"><button id="pV" style="margin-right:auto">Anteprima...</button><button id="mc">Annulla</button><button class="pri" id="mo">Stampa</button></div>';
+  modal.classList.add("show"); const q=x=>mbox.querySelector(x), root=q(".prt"); let url=null, tm=null;
+  const N=(id,d,min)=>{ const v=toN(q(id).value); return v===null||(min!==undefined&&v<min)?d:v; };
+  const read=()=>{ s.dev=q("#pD").value; s.sheet=q("#pS").value; s.copies=Math.min(99,Math.max(1,Math.round(N("#pQ",1,1)))); s.area=q("#pA").value; s.fit=q("#pF").checked; s.std=q("#pFt").checked; s.scale=q("#pK").value==="x"?N("#pKx",100,.01):+q("#pK").value; s.cen=q("#pC").checked; s.ox=N("#pX",0); s.oy=N("#pY",0); s.pen=q("#pP").value; s.olw=q("#pL").checked; s.land=mbox.querySelector("[name=pO]:checked").value==="1"; s.frame=q("#pB").checked; s.mg=Math.min(50,N("#pG",10,0)); s.cartOn=q("#pT").checked; s.cartW=Math.max(40,N("#tW",185,1)); s.cartH=Math.max(10,N("#tH",40,1)); mbox.querySelectorAll("[data-tf]").forEach(i=>s.cart[i.dataset.tf]=i.value); };
+  const vis=(id,v)=>{ q(id).style.display=v?"":"none"; };
+  const mini=()=>{ if(!q("#pM")) return; try{ const r=prtDoc(s); if(url) URL.revokeObjectURL(url); url=svgUrl(r.svg); q("#pM").innerHTML='<img src="'+url+'" style="aspect-ratio:'+r.SW+'/'+r.SH+';'+(r.SW>r.SH?"width:100%":"height:100%")+'">'; q("#pMn").textContent=fmt(r.SW,0)+" x "+fmt(r.SH,0)+" mm"; q("#pFn").textContent=s.fit?(r.std?"Verr\u00e0 in scala 1:"+fmt(r.scale,2).replace(".",","):"Verr\u00e0 circa 1:"+fmt(r.scale,1).replace(".",",")+" (fuori scala)"):""; q("#pE").textContent=r.over?"Attenzione: a questa scala il disegno non entra tutto nel foglio, la parte fuori viene tagliata.":""; }catch(e){ q("#pE").textContent="Non riesco a preparare la tavola: "+e.message; } };
+  const up=now=>{ read(); vis("#pFs",s.fit); vis("#pFm",!s.fit); vis("#pKr",q("#pK").value==="x"); vis("#pCo",!s.cen); vis("#pTb",s.cartOn); q("#pQ").disabled=s.dev.slice(0,2)!=="p:"; q("#tRv").textContent=Math.round(s.cartW/1.85)+"%"; const w=prtWin(); q("#pWn").textContent=s.area==="win"&&w?"Finestra di "+fus(w.x2-w.x1)+" x "+fus(w.y2-w.y1):""; 
+    q("#pDn").textContent=s.dev==="pdf"?"Crea un PDF grande come il foglio, in scala esatta.":s.dev==="win"?"Si apre la finestra di Windows: scegli l\u00ec stampante e copie, scala 100%.":s.dev==="svg"?"":"Stampa diretta, in scala esatta."; q("#mo").textContent=s.dev==="pdf"?"Salva PDF":s.dev==="svg"?"Salva SVG":"Stampa"; clearTimeout(tm); tm=setTimeout(mini,now===true?0:250); };
+  const fD=()=>{ if(!q("#pD")) return; const L=devs(); if(!L.some(a=>a[0]===s.dev)) s.dev="pdf"; q("#pD").innerHTML=op(L,s.dev); up(); };
+  const fP=()=>{ q("#pP").innerHTML=op(tabs(),s.pen); };
+  const fogli=async()=>{ if(s.dev.slice(0,2)!=="p:") return; const p=s.dev.slice(2); try{ const f=PONTE.fg[p]||(PONTE.fg[p]=(await ponte("fogli",{p})).list); if(!q("#pD")||q("#pD").value!=="p:"+p) return; if(f.length&&f.indexOf(s.sheet)<0) q("#pDn").textContent="Questa stampante non dichiara il foglio "+s.sheet+". Ha: "+f.join(", ")+"."; }catch(e){} };
+  q("#pD").innerHTML=op(devs().some(a=>a[0]===s.dev)?devs():[...devs(),[s.dev,s.dev.slice(2)]],s.dev); fP();
+  if(!PONTE.port) q("#pD").title="Per vedere qui le stampanti del PC apri il programma dall'icona sul Desktop";
+  else ponteOn().then(()=>{ fD(); fogli(); });
+  root.oninput=ev=>{ const t=ev.target; if(t.id==="tR"){ q("#tW").value=n1(1.85*t.value); q("#tH").value=n1(.4*t.value); } else if(t.id==="tW"||t.id==="tH") q("#tR").value=Math.round(N("#tW",185,1)/1.85); if(t.id==="pN"){ const u=PRT.setups[t.value]; if(u) printDialog(Object.assign({},PRT_DEF,JSON.parse(JSON.stringify(u)),{cart:Object.assign({},s.cart,{})})); return; } if(t.id==="pA"&&t.value==="win"&&!prtWin()){ read(); return pickWin(); } up(); if(t.id==="pD"||t.id==="pS") fogli(); };
+  const pickWin=()=>{ s.area="win"; S.extra.prtBack=s; clearTimeout(tm); ui.close(); setTool("pwin"); };
+  q("#pW").onclick=()=>{ read(); pickWin(); };
+  q("#pNa").onclick=async()=>{ read(); const nm=await ui.prompt("Nome dell'impostazione di pagina",s.sheet+(s.fit?"":" 1:"+s.scale)); if(nm&&nm.trim()){ const c=JSON.parse(JSON.stringify(s)); delete c.cart; if(c.area==="win") c.area="ext"; PRT.setups[nm.trim()]=c; saveCfg(); } printDialog(s); };
+  q("#pNx").onclick=()=>{ const v=q("#pN").value; if(!v) return; delete PRT.setups[v]; saveCfg(); read(); printDialog(s); };
+  q("#pPe").onclick=()=>{ read(); penDialog(s.pen,nm=>{ if(nm!==null) s.pen=nm; printDialog(s); }); };
+  q("#pV").onclick=()=>{ read(); prtPreview(s); };
+  q("#mc").onclick=()=>{ clearTimeout(tm); ui.close(); };
+  q("#mo").onclick=()=>{ read(); prtGo(s); };
+  up(true); }
+async function prtGo(s){ let r; try{ r=prtDoc(s); }catch(e){ return ui.html("<h3>Stampa</h3><p>Non riesco a preparare la tavola: "+escH(e.message)+"</p>"); } prtSave(s); const sc=r.std?"_1_"+fmt(r.scale,2):"_adattata", base="tavola_"+s.sheet+sc, txt=(r.std?"in scala 1:"+fmt(r.scale,2).replace(".",","):"adattata al foglio")+" su foglio "+s.sheet;
+  ui.close();
+  if(s.dev==="svg"){ if(await saveAs(base+".svg",r.svg,"image/svg+xml")) say("Tavola SVG creata "+txt); return; }
+  if(s.dev==="pdf"){ if(await saveAs(base+".pdf",pdfFromSheet(r),"application/pdf")) say("PDF creato "+txt); return; }
+  if(s.dev==="win") return printSheet(r);
+  const p=s.dev.slice(2); say("Invio la tavola a "+p+"... se la stampante chiede un nome di file, guarda sulla barra di Windows");
+  try{ await ponte("stampa",{p,w:r.SW,h:r.SH,f:s.sheet,n:s.copies,t:docBase()+" "+s.sheet},r.svg); say("Tavola inviata a "+p+" "+txt+(s.copies>1?", "+s.copies+" copie":"")); }
+  catch(e){ const m=/fetch/i.test(e.message)?"Il collegamento con le stampanti si \u00e8 chiuso. Chiudi il programma e riaprilo dall'icona sul Desktop, oppure scegli \"Finestra di stampa di Windows\".":e.message; ui.html("<h3>La stampa non \u00e8 partita</h3><p>"+escH(m)+"</p>"); } }
+/* ---------- anteprima grande ---------- */
+function prtPreview(s){ let r; try{ r=prtDoc(s); }catch(e){ return; } const url=svgUrl(r.svg), d=document.createElement("div"); d.id="prtPv";
+  d.innerHTML='<div class="pvb"><b>Anteprima di stampa</b><span>'+s.sheet+" "+(s.land?"orizzontale":"verticale")+", "+(r.std?"scala 1:"+fmt(r.scale,2).replace(".",","):"adattata al foglio")+'</span><i></i><button data-z="-">&minus;</button><button data-z="0">Tutto il foglio</button><button data-z="+">+</button><button data-z="p" class="pri">'+(s.dev==="pdf"?"Salva PDF":s.dev==="svg"?"Salva SVG":"Stampa")+'</button><button data-z="x">Torna indietro</button></div><div class="pvs"><img src="'+url+'"></div>'; document.body.appendChild(d);
+  const im=d.querySelector("img"), sc=d.querySelector(".pvs"); let k=1; const fit=()=>Math.min((sc.clientWidth-40)/r.SW,(sc.clientHeight-40)/r.SH), set=(n,cx,cy)=>{ n=Math.max(1,Math.min(24,n)); const f=n/k, w=fit()*r.SW*n; if(cx===undefined){ cx=sc.clientWidth/2; cy=sc.clientHeight/2; } const l=(sc.scrollLeft+cx)*f-cx, t=(sc.scrollTop+cy)*f-cy; k=n; im.style.width=w+"px"; sc.scrollLeft=l; sc.scrollTop=t; }; set(1);
+  const end=()=>{ URL.revokeObjectURL(url); window.removeEventListener("keydown",key,true); d.remove(); }, key=ev=>{ if(ev.key==="Escape"){ ev.preventDefault(); ev.stopImmediatePropagation(); end(); } }; window.addEventListener("keydown",key,true);
+  sc.addEventListener("wheel",ev=>{ ev.preventDefault(); const b=sc.getBoundingClientRect(); set(k*(ev.deltaY<0?1.2:1/1.2),ev.clientX-b.left,ev.clientY-b.top); },{passive:false});
+  let dr=null; im.draggable=false; sc.addEventListener("pointerdown",ev=>{ if(ev.pointerType==="mouse") dr=[ev.clientX,ev.clientY,sc.scrollLeft,sc.scrollTop]; }); sc.addEventListener("pointermove",ev=>{ if(dr){ sc.scrollLeft=dr[2]-ev.clientX+dr[0]; sc.scrollTop=dr[3]-ev.clientY+dr[1]; } }); ["pointerup","pointerleave"].forEach(n=>sc.addEventListener(n,()=>{ dr=null; }));
+  d.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ const z=b.dataset.z; if(z==="+") set(k*1.4); else if(z==="-") set(k/1.4); else if(z==="0") set(1); else { end(); if(z==="p") prtGo(s); } }); }
+/* ---------- penne: una riga per colore, come l'editor ctb ---------- */
+function penDialog(cur,done){ const used={}; const add=e=>{ if(e.type==="insert") return blkEnts(e).forEach(add); used[aciOf(e)]=1; }; S.ents.forEach(add);
+  let nm=cur&&cur[0]!=="*"?cur:null, T=nm?JSON.parse(JSON.stringify(PRT.tables[nm])):{}, all=false, sel=new Set(), last=null; if(cur&&cur[0]==="*") for(let i=1;i<256;i++) T[i]={c:cur==="*nero"?"nero":"grigio"}; if(!nm){ let i=1; while(PRT.tables["Penne "+i]) i++; nm="Penne "+i; }
+  const old=cur&&cur[0]!=="*"?cur:null, U1=Object.keys(used).map(Number).sort((a,b)=>a-b), nmC=i=>{ const p=PALETTE.find(x=>x.aci===i); return "Colore "+i+(p?" - "+p.nm:""); };
+  mbox.innerHTML='<h3>Penne: spessori assegnati ai colori</h3><div class="prow"><label>Nome</label><input id="nN" value="'+escH(nm).replace(/"/g,"&quot;")+'"></div><div class="pnw"><div><label class="osrow c2"><input type="checkbox" id="nA"><span>Mostra tutti i 255 colori</span></label><div id="nL" class="pnl"></div><button class="lnk" id="nS">Seleziona tutti</button></div><div><p id="nT" style="margin-top:0"></p>'+
+   '<div class="prow"><label>Spessore linea</label><select id="nW"><option value="">Usa quello dell\'oggetto</option>'+PENW.map(w=>'<option value="'+w+'">'+w.toFixed(2)+' mm</option>').join("")+'</select></div>'+
+   '<div class="prow"><label>Colore di stampa</label><select id="nC"><option value="">Usa quello dell\'oggetto</option><option value="nero">Nero</option><option value="grigio">Grigio</option>'+PALETTE.filter(c=>c.aci!==7).map(c=>'<option value="'+c.hex+'">'+c.nm+'</option>').join("")+'</select></div>'+
+   '<div class="prow"><label>Tipo di linea</label><select id="nG"><option value="">Usa quello dell\'oggetto</option>'+Object.keys(LTYPES).map(k=>'<option value="'+k+'">'+escH(LTYPES[k].nm)+'</option>').join("")+'</select></div>'+
+   '<div class="prow"><label>Intensit\u00e0</label><select id="nR">'+[100,80,60,50,40,30,20,10].map(v=>'<option value="'+v+'">'+v+'%'+(v===100?" (pieno)":"")+'</option>').join("")+'</select></div>'+
+   '<p class="note">Clicca un colore e scegli. Con Ctrl o Maiusc ne scegli pi\u00f9 di uno. Lo spessore vale per tutte le linee di quel colore, anche per quelle a cui non lo hai mai dato.</p></div></div><div class="mbtns">'+(old?'<button id="nX" style="margin-right:auto">Elimina queste penne</button>':'')+'<button id="mc">Annulla</button><button class="pri" id="mo">Salva e chiudi</button></div>';
+  modal.classList.add("show"); const q=x=>mbox.querySelector(x), hexOf=i=>{ const p=PALETTE.find(x=>x.aci===i); return penCol(p?p.hex:aciHex(i),null); };
+  const list=()=>all||!U1.length?Array.from({length:255},(z,i)=>i+1):U1;
+  const show=()=>{ q("#nL").innerHTML=list().map(i=>{ const t=T[i]||{}; return '<button data-n="'+i+'"'+(sel.has(i)?' class="on"':'')+'><i style="background:'+hexOf(i)+'"></i><span>'+nmC(i)+'</span><b>'+(t.w?t.w.toFixed(2):"\u2014")+'</b></button>'; }).join("");
+    mbox.querySelectorAll("[data-n]").forEach(b=>b.onclick=ev=>{ const i=+b.dataset.n, L=list(); if(ev.shiftKey&&last!==null){ const a=L.indexOf(last), c=L.indexOf(i); L.slice(Math.min(a,c),Math.max(a,c)+1).forEach(x=>sel.add(x)); } else if(ev.ctrlKey||ev.metaKey) sel.has(i)?sel.delete(i):sel.add(i); else sel=new Set([i]); last=i; const y=q("#nL").scrollTop; show(); q("#nL").scrollTop=y; }); prop(); };
+  const prop=()=>{ const A=[...sel], g=(k,d)=>{ const v=new Set(A.map(i=>{ const x=(T[i]||{})[k]; return x===undefined?d:String(x); })); return v.size===1?[...v][0]:null; }; q("#nT").innerHTML=A.length===1?"<b>"+nmC(A[0])+"</b>":A.length?"<b>"+A.length+" colori scelti</b>":"Scegli un colore dalla lista."; [["#nW","w",""],["#nC","c",""],["#nG","lt",""],["#nR","r","100"]].forEach(a=>{ const e=q(a[0]), v=g(a[1],a[2]); e.disabled=!A.length; if(v===null||!A.length) e.selectedIndex=-1; else e.value=v; }); };
+  const setP=(k,f)=>ev=>{ const v=ev.target.value; sel.forEach(i=>{ const t=T[i]||(T[i]={}); if(v===""||(k==="r"&&v==="100")) delete t[k]; else t[k]=f?+v:v; if(!Object.keys(t).length) delete T[i]; }); const y=q("#nL").scrollTop; show(); q("#nL").scrollTop=y; };
+  q("#nW").onchange=setP("w",1); q("#nC").onchange=setP("c"); q("#nG").onchange=setP("lt"); q("#nR").onchange=setP("r",1); q("#nA").onchange=ev=>{ all=ev.target.checked; show(); }; q("#nS").onclick=()=>{ sel=new Set(list()); show(); };
+  if(old) q("#nX").onclick=()=>{ delete PRT.tables[old]; saveCfg(); done(""); };
+  q("#mc").onclick=()=>done(null); q("#mo").onclick=()=>{ let v=q("#nN").value.trim().replace(/^\*+/,"")||nm; if(old&&v!==old) delete PRT.tables[old]; PRT.tables[v]=T; saveCfg(); done(v); };
+  sel=new Set([list()[0]]); last=list()[0]; show(); }
+function esc2(t){return String(t||"").replace(/"/g,"&quot;");}
+document.addEventListener("keydown",ev=>{ if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&!ev.altKey&&(ev.key==="p"||ev.key==="P")){ ev.preventDefault(); ev.stopPropagation(); if(!document.getElementById("prtPv")) printDialog(); } },true);
+
+/* ---------- stampa con la finestra di Windows ---------- */
 function printSheet(r){
   const old=document.getElementById("printFrame"); if(old) old.remove();
   const f=document.createElement("iframe"); f.id="printFrame";
@@ -4643,12 +4735,11 @@ function printSheet(r){
   document.body.appendChild(f);
   const W=fmt(r.SW,2), H=fmt(r.SH,2);
   const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tavola</title><style>@page{size:'+W+'mm '+H+'mm;margin:0}'+
-    'html,body{margin:0;padding:0;background:#fff}svg{display:block;width:'+W+'mm;height:'+H+'mm}</style></head><body>'+r.svg.replace(/^<svg /,'<svg ')+'</body></html>';
-  let done=false;
-  const fail=()=>ui.html('<h3>La finestra di stampa non si apre qui</h3><p>Nella pagina web di Claude la stampa diretta può essere bloccata. Hai due strade: usa il file <b>AgrimensorAM_V1.2.html</b> salvato sul PC (lì la stampa funziona), oppure premi <b>Salva PDF</b> e stampa il PDF.</p>');
+    'html,body{margin:0;padding:0;background:#fff}svg{display:block;width:'+W+'mm;height:'+H+'mm}</style></head><body>'+r.svg+'</body></html>';
+  const fail=()=>ui.html('<h3>La finestra di stampa non si apre qui</h3><p>Hai due strade: usa il file <b>AgrimensorAM_V1.4.html</b> salvato sul PC (l\u00ec la stampa funziona), oppure scegli <b>PDF</b> come stampante e stampa il PDF.</p>');
   try{
     const d=f.contentWindow.document; d.open(); d.write(html); d.close();
-    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); done=true; say("Finestra di stampa aperta: scegli la stampante e tieni la scala al 100%"); }catch(e){ fail(); } },250);
+    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); say("Finestra di stampa aperta: scegli la stampante e tieni la scala al 100%"); }catch(e){ fail(); } },250);
   }catch(e){ fail(); }
 }
 
@@ -4672,9 +4763,9 @@ function pdfFromSheet(r){
   const stroke=a=>{ ops.push(rgb(a.stroke)+" RG "+f(a["stroke-width"]||0.25)+" w "+(a["stroke-dasharray"]?"["+a["stroke-dasharray"].trim().split(/[\s,]+/).map(f).join(" ")+"] 0 d":"[] 0 d")); };
   const hasFill=a=>a.fill&&a.fill!=="none", hasStroke=a=>a.stroke&&a.stroke!=="none";
   const paint=a=>{ const F=hasFill(a), St=hasStroke(a); if(F) ops.push(rgb(a.fill)+" rg"); if(St) stroke(a); ops.push(F&&St?"B":F?"f":St?"S":"n"); };
-  const re=/<(line|polyline|polygon|circle|path|text|rect|image)\b([^>]*?)(\/>|>([\s\S]*?)<\/text>)/g; let m;
+  const re=/<(?:(line|polyline|polygon|circle|path|text|rect|image)\b([^>]*?)(\/>|>([\s\S]*?)<\/text>)|g [^>]*?data-clip="([^"]*)"[^>]*>|(\/g)>)/g; let m; const body=r.svg.replace(/<defs>[\s\S]*?<\/defs>/g,"");
   const XO={}, GS={};
-  while((m=re.exec(r.svg))){
+  while((m=re.exec(body))){ if(m[5]!==undefined){ ops.push("q "+m[5].split(" ").map(f).join(" ")+" re W n"); continue; } if(m[6]){ ops.push("Q"); continue; }
     const t=m[1], a=att(m[2]);
     if(t==="image"){ const id=a["data-img"], mm=/matrix\(([^)]*)\)/.exec(a.transform||""); if(!id||!mm) continue;
       if(!XO[id]){ const im=imgEl(id); if(!im) continue; const k=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas");
@@ -4772,7 +4863,7 @@ async function openDxfNew(){
 }
 function dwgInfo(){
   ui.html('<h3>File DWG</h3><p>Il DWG è un formato chiuso di Autodesk: AgrimensorAM lavora in <b>DXF</b>, che AutoCAD apre e salva senza perdere nulla di quello che disegni qui. '+
-   '<p><b>Il modo più veloce:</b> nella cartella <b>AgrimensorAM_V1.2</b> c\'è il file <b>Convertitore DWG-DXF.bat</b>. Trascina sopra di lui uno o più file: un .dwg diventa .dxf, un .dxf diventa .dwg, nella stessa cartella. Usa il motore di AutoCAD senza aprirlo: quello di AutoCAD oppure quello dentro Analist 2026 (o ODA File Converter, se c\'è). Poi qui fai <b>File &gt; Apri DXF</b>.</p>'+
+   '<p><b>Il modo più veloce:</b> nella cartella <b>AgrimensorAM_V1.4</b> c\'è il file <b>Convertitore DWG-DXF.bat</b>. Trascina sopra di lui uno o più file: un .dwg diventa .dxf, un .dxf diventa .dwg, nella stessa cartella. Usa il motore di AutoCAD senza aprirlo: quello di AutoCAD oppure quello dentro Analist 2026 (o ODA File Converter, se c\'è). Poi qui fai <b>File &gt; Apri DXF</b>.</p>'+
    '<p>Le altre strade:</p><ol>'+
    '<li><b>AutoCAD 2022</b> (consigliata, ce l\'hai già): apri il DWG, menu <b>File &gt; Salva con nome</b>, in basso nella tendina <b>Tipo file</b> scegli <b>AutoCAD 2018 DXF</b> e salva. Poi qui usa <b>File &gt; Apri DXF</b>. Per il ritorno: qui <b>File &gt; Salva come DXF</b>, in AutoCAD apri il DXF e fai Salva con nome in DWG.</li>'+
    '<li><b>ODA File Converter</b>: programma gratuito che converte intere cartelle da DWG a DXF e viceversa. Attenzione: senza iscrizione a ODA è gratuito solo per uso non commerciale, quindi va bene per i lavori privati, non per l\'ufficio.</li>'+
@@ -4787,15 +4878,39 @@ function copySel(){
   if(!S.sel.size) return say("Seleziona prima gli oggetti da copiare");
   const es=S.ents.filter(e=>S.sel.has(e.id));
   const b=bboxAll(es);
-  S.clip={base:{x:b.x1,y:b.y1},ents:es.map(e=>{const c=cloneEnt(e);delete c.id;return c;})};
-  say(es.length+" oggetti copiati — Ctrl+V per incollarli dove punta il mouse");
+  S.clip=clipPack(es,{x:b.x1,y:b.y1}); clipShare();
+  say(es.length+" oggetti copiati — Ctrl+V per incollarli qui o in un'altra finestra di AgrimensorAM");
+}
+/* appunti comuni a tutte le finestre di AgrimensorAM aperte: gli oggetti passano interi (quote, blocchi, stili, immagini) */
+const LSCLIP="agrimensoram.appunti.v1";
+function clipPack(es,base){
+  const ents=es.map(e=>{ const c=cloneEnt(e); delete c.id; return c; }), blocks={}, imgs={}, all=[];
+  const visit=l=>l.forEach(e=>{ all.push(e); if(e.type==="image"&&S.imgs[e.img]) imgs[e.img]=S.imgs[e.img]; if(e.type==="insert"&&S.blocks[e.blk]&&!blocks[e.blk]){ blocks[e.blk]=JSON.parse(JSON.stringify(S.blocks[e.blk])); visit(blocks[e.blk].ents); } });
+  visit(ents); const tstyles={}, ltypes={}; all.forEach(e=>{ if(e.sty&&S.tstyles[e.sty]){ const q=Object.assign({},S.tstyles[e.sty]); delete q.cur; tstyles[e.sty]=q; } });
+  Object.keys(S.ltypes).forEach(k=>{ if(all.some(e=>e.lt===k||(S.layers[e.layer||0]||{}).lt===k)) ltypes[k]=S.ltypes[k]; });
+  return {v:1,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),t:Date.now(),unit:S.unit,base,ents,layers:JSON.parse(JSON.stringify(S.layers)),blocks,imgs,tstyles,ltypes};
+}
+function clipShare(){ try{ localStorage.setItem(LSCLIP,JSON.stringify(S.clip)); }catch(e){ try{ localStorage.removeItem(LSCLIP); }catch(e2){} } }
+function clipLast(){ let o=null; try{ o=JSON.parse(localStorage.getItem(LSCLIP)||"null"); }catch(e){} if(!o||!Array.isArray(o.ents)||!Array.isArray(o.layers)) o=null; return S.clip&&(!o||S.clip.t>=o.t)?S.clip:o; }
+function clipMark(t){ const m=/AGRIMENSOR-APPUNTI 1 [^\r\n]*#([a-z0-9]+)/.exec(t.slice(0,300)); return m?m[1]:""; }
+/* adatta gli oggetti copiati a questo disegno: unita, layer per nome, blocchi, stili */
+function clipUnpack(C){
+  const k=(UNITS[C.unit]||U()).toM/U().toM, lm={}, bm={}, im={};
+  Object.keys(C.tstyles||{}).forEach(n=>{ if(!S.tstyles[n]) S.tstyles[n]=Object.assign({},C.tstyles[n]); });
+  Object.keys(C.ltypes||{}).forEach(n=>{ if(!LTYPES[n]) LTYPES[n]=S.ltypes[n]=Object.assign({},C.ltypes[n]); });
+  const ly=i=>{ i=i||0; if(lm[i]===undefined){ const l=C.layers[i]||C.layers[0]; let j=S.layers.findIndex(x=>x.name.toLowerCase()===l.name.toLowerCase()); if(j<0){ S.layers.push(Object.assign({},l,{vis:true,lock:false})); j=S.layers.length-1; } lm[i]=j; } return lm[i]; };
+  const pic=n=>{ if(im[n]===undefined){ const q=C.imgs&&C.imgs[n]; let m=n, i=2; if(q){ while(S.imgs[m]&&JSON.stringify(S.imgs[m])!==JSON.stringify(q)) m=n+"_"+i++; if(!S.imgs[m]) S.imgs[m]=q; } im[n]=m; } return im[n]; };
+  const fix=e=>{ e.layer=ly(e.layer); if(e.type==="insert") e.blk=blk(e.blk); if(e.type==="image") e.img=pic(e.img); return e; };
+  const blk=n=>{ if(bm[n]!==undefined) return bm[n]; bm[n]=n; const s=C.blocks&&C.blocks[n]; if(!s) return n;
+    const d=JSON.parse(JSON.stringify(s)); d.ents.forEach(fix); const js=JSON.stringify(d); let m=n, i=2; while(S.blocks[m]&&JSON.stringify(S.blocks[m])!==js) m=n+"_"+i++; if(!S.blocks[m]) S.blocks[m]=d; return bm[n]=m; };
+  const f=p=>P((p.x-C.base.x)*k,(p.y-C.base.y)*k);
+  return C.ents.map(o=>{ const c=fix(cloneEnt(o)); return xfEnt(c,f,0,k,false); });
 }
 function pasteClip(){
-  if(!S.clip||!S.clip.ents||!S.clip.ents.length) return say("Non c'è niente da incollare");
-  pushUndo(); const p=effPoint(); S.sel.clear();
-  S.clip.ents.forEach(o=>{const c=cloneEnt(o); translateEnt(c,p.x-S.clip.base.x,p.y-S.clip.base.y);
-    const n=addEnt(c); S.sel.add(n.id);});
-  renderProps(); draw(); info(); say("Incollati "+S.clip.ents.length+" oggetti");
+  const C=clipLast(); if(!C||!C.ents.length) return say("Non c'è niente da incollare");
+  if(S.extra.place&&S.extra.place.pre) cancelTool();
+  const pre=snapState(), ents=clipUnpack(C); renderLayers();
+  startPlace({ents,pre,wref:1,ptScr:true,scScr:false,sc:1,rotScr:false,rot:0,what:"gli oggetti incollati",msg:"Incollati"});
 }
 function selByLayer(){
   S.sel.clear();
@@ -4933,7 +5048,7 @@ function topoNew(){
    '<div class="prow"><label>Est</label><input id="tnE" value="0"></div>'+
    '<div class="prow"><label>Nord</label><input id="tnN2" value="0"></div>'+
    '<div class="prow"><label>Quota</label><input id="tnQ" value="0"></div>'+
-   '<p style="color:#9aa3ae;font-size:12px">'+(S.geo.set?'Scrivi le coordinate <b>vere</b>: ci penso io a traslarle.':'Coordinate nel sistema del disegno.')+'</p>'+
+   '<p style="color:#9aa3ae;font-size:12px">'+(S.geo.set?'Scrivi le coordinate <b>vere</b>: ci penso io a traslarle.':(S.geo.pl?'Coordinate come nel disegno (distanze reali).':'Coordinate nel sistema del disegno.'))+'</p>'+
    '<div class="mbtns"><button id="mc">Annulla</button><button class="pri" id="mo">Inserisci</button></div>';
   modal.classList.add("show");
   mbox.querySelector("#mc").onclick=()=>ui.close();
@@ -5256,7 +5371,7 @@ function parseAnls(txt){
     let g={}; try{ const x=JSON.parse(e.XData||"{}"); g=x.GNSS_DATA?JSON.parse(x.GNSS_DATA):{}; }catch(_){}
     const lat=+e.X, lon=+e.Y, he=+e.Z;          /* nel file: X = latitudine, Y = longitudine, Z = quota ellissoidica */
     if(!isFinite(lat)||!isFinite(lon)) return;
-    const u=geo2utm(lat,lon,z), c=geo2ecef(lat,lon,he);
+    const u=plEN(PLN,lat,lon,he), c=geo2ecef(lat,lon,he);
     const Q=(g.mslAltitude!=null)?g.mslAltitude:he-TOPO.N;
     const cov=g.posCovNN!=null?covNED2ECEF(lat,lon,g.posCovNN,g.posCovNE,g.posCovND,g.posCovEE,g.posCovED,g.posCovDD):null;
     const bi=res.bases.findIndex(b=>b.rid===g.referenceStationId);
@@ -5290,7 +5405,7 @@ function parsePregeo(txt){
       if(cur>=0&&f[2]&&f[2].split(",").length===3){ const B=res.bases[cur]; const d=f[2].split(",").map(Number);
         const cv=(f[3]||"").split(",").map(Number); const h=numIt(f[5])||0;
         const arp=[B.X+d[0],B.Y+d[1],B.Z+d[2]], g=ecef2geo(arp[0],arp[1],arp[2]); const he=g[2]-h;
-        const c=geo2ecef(g[0],g[1],he), u=geo2utm(g[0],g[1],TOPO.utm||33);
+        const c=geo2ecef(g[0],g[1],he), u=plEN(PLN,g[0],g[1],he);
         res.recs.push({nm:f[1],E:u[0],N:u[1],Q:he-TOPO.N,lat:g[0],lon:g[1],he,X:c[0],Y:c[1],Z:c[2],h,
           cov:cv.length===6&&cv.every(x=>isFinite(x))?cv:null,ck:"pregeo",pdop:parseFloat(String(f[4]||"").replace(/[^\d.]/g,""))||1,b:cur,gps:true}); }
       else if(st){ st.rows.push({nm:f[1],az:numIt(f[2]),zen:numIt(f[3]),d:numIt(f[4]),hm:numIt(f[5])||0}); } }
@@ -5394,7 +5509,7 @@ function tpSetPiano(on){
      stessa base, spostamento a mano, nessuno
    - le basi GPS si spostano insieme ai punti: i vettori restano quelli misurati
    ===================================================================== */
-let MG=null, MG_LOCAL=false;
+let MG=null, MG_LOCAL=false, PLN=null, PLWANT=false;
 function mgReparse(it){ let id=it.fmtId; if(id==="auto") id=fmtDetect(it.txt,it.fname);
   const F=id==="generic"?{id:"generic",nome:"TXT generico",marca:"",utm:TOPO.utm}:fmtById(id);
   it.det=id; MG_LOCAL=true; try{ it.res=F?parseAny(it.txt,it.fname,F):{bases:[],recs:[],warn:["formato non trovato"],fmt:{nome:"?"}}; } finally{ MG_LOCAL=false; }
@@ -5416,7 +5531,7 @@ async function mgAdd(f){
 function mgLetter(k){ return k<26?String.fromCharCode(65+k):String.fromCharCode(65+Math.floor(k/26)-1)+String.fromCharCode(65+k%26); }
 function mgPtsMap(recs){ const K={}; recs.forEach(r=>{ const k=String(r.nm); (K[k]=K[k]||[]).push(r); });
   const o={}; Object.keys(K).forEach(k=>{ const a=K[k]; o[k]={E:a.reduce((s,r)=>s+r.E,0)/a.length,N:a.reduce((s,r)=>s+r.N,0)/a.length,Q:a.reduce((s,r)=>s+(+r.Q||0),0)/a.length}; }); return o; }
-function mgBaseENQ(b){ const g=ecef2geo(b.X,b.Y,b.Z), u=geo2utm(g[0],g[1],TOPO.utm||33); return {E:u[0],N:u[1],Q:g[2]-TOPO.N}; }
+function mgBaseENQ(b){ const g=ecef2geo(b.X,b.Y,b.Z), u=plEN(PLN,g[0],g[1],g[2]); return {E:u[0],N:u[1],Q:g[2]-TOPO.N}; }
 /* calcola la trasformazione di un rilievo verso i punti già noti K */
 function mgFit(pr,mine,K,rot){
   const A=pr.map(p=>mine[p.t]), B=pr.map(p=>K[p.r]), n=pr.length, o={dE:0,dN:0,dQ:0,th:0};
@@ -5483,11 +5598,11 @@ function mgShift(o){ return Math.hypot(o.dE||0,o.dN||0)>1e-6||Math.abs(o.dQ||0)>
 function mgApply(res,o,ren){
   const z=TOPO.utm||33, T=o.T, mv=mgShift(o);
   const fixGeo=(r,q)=>{ r.E=q.E; r.N=q.N; const dQ=q.Q-(+r.Q||0); r.Q=q.Q;
-    if(r.X!=null&&r.lat!=null){ const g=utm2geo(q.E,q.N,z); r.lat=g[0]; r.lon=g[1]; r.he=(r.he!=null?r.he:0)+dQ; const c=geo2ecef(r.lat,r.lon,r.he); r.X=c[0]; r.Y=c[1]; r.Z=c[2]; } };
+    if(r.X!=null&&r.lat!=null){ r.he=(r.he!=null?r.he:0)+dQ; const g=plInv(PLN,q.E,q.N,r.he); r.lat=g[0]; r.lon=g[1]; const c=geo2ecef(r.lat,r.lon,r.he); r.X=c[0]; r.Y=c[1]; r.Z=c[2]; } };
   const out={bases:res.bases.map(b=>Object.assign({},b)),recs:res.recs.map(r=>Object.assign({},r)),cele:(res.cele||[]).map(s=>Object.assign({},s,{rows:s.rows.map(x=>Object.assign({},x))})),warn:res.warn.slice()};
   if(mv){
     out.recs.forEach(r=>fixGeo(r,T(r)));
-    out.bases.forEach(b=>{ if(b.X==null) return; const p=mgBaseENQ(b), q=T(p), g=utm2geo(q.E,q.N,z), g0=ecef2geo(b.X,b.Y,b.Z), c=geo2ecef(g[0],g[1],g0[2]+(q.Q-p.Q)); b.X=c[0]; b.Y=c[1]; b.Z=c[2]; });
+    out.bases.forEach(b=>{ if(b.X==null) return; const p=mgBaseENQ(b), q=T(p), g0=ecef2geo(b.X,b.Y,b.Z), g=plInv(PLN,q.E,q.N,g0[2]+(q.Q-p.Q)), c=geo2ecef(g[0],g[1],g0[2]+(q.Q-p.Q)); b.X=c[0]; b.Y=c[1]; b.Z=c[2]; });
     out.cele.forEach(st=>{ if(st.E!==undefined){ const q=T(st); st.E=q.E; st.N=q.N; st.Q=q.Q; } st.rows.forEach(x=>{ if(x.E!==undefined){ const q=T(x); x.E=q.E; x.N=q.N; x.Q=q.Q; } }); });
   }
   if(ren){ out.recs.forEach(r=>{ const k=String(r.nm); if(ren[k]!==undefined) r.nm=ren[k]; });
@@ -5708,8 +5823,9 @@ function topoImportPreview(res){
   const ext={x1:Math.min(...R.map(r=>r.E)),x2:Math.max(...R.map(r=>r.E)),y1:Math.min(...R.map(r=>r.N)),y2:Math.max(...R.map(r=>r.N))};
   const big=Math.max(Math.abs(ext.x1),Math.abs(ext.y1))>100000;
   const bName=i=>i>=0&&res.bases[i]?res.bases[i].nm:"";
-  const rows=R.slice(0,6).map(r=>'<tr><td>'+escH(r.nm)+'</td><td class="n">'+r.E.toFixed(3)+'</td><td class="n">'+r.N.toFixed(3)+'</td><td class="n">'+(+r.Q).toFixed(3)+
-      '</td><td class="n">'+(r.h!=null&&r.gps?(+r.h).toFixed(3):"")+'</td><td>'+escH(bName(r.b))+'</td></tr>').join("");
+  const plOn=gps&&plGps(res,F), plOld=plUtmDraw();
+  const rowsOf=V=>V.slice(0,6).map(r=>'<tr class="tiR"><td>'+escH(r.nm)+'</td><td class="n">'+r.E.toFixed(3)+'</td><td class="n">'+r.N.toFixed(3)+'</td><td class="n">'+(+r.Q).toFixed(3)+
+      '</td><td class="n">'+(r.h!=null&&r.gps?(+r.h).toFixed(3):"")+'</td><td>'+escH(bName(r.b))+'</td></tr>').join(""), rows=rowsOf(R);
   const bl=res.bases.filter(b=>!b.unused);
   mbox.innerHTML='<h3>Importa rilievo &mdash; '+escH(res.fname)+'</h3>'+
    '<p>Formato: <b>'+escH(F.marca?F.marca+" - ":"")+escH(F.nome)+'</b>. Letti <b>'+R.length+' punti</b>'+(bl.length?' e <b>'+bl.length+' stazioni base</b> ('+bl.map(b=>escH(b.nm)).join(", ")+')':'')+
@@ -5722,12 +5838,15 @@ function topoImportPreview(res){
    '<label class="osrow c2"><input type="checkbox" id="tiPQ"'+(TOPO.lib.piano?" checked":"")+'><span><b>Elabora piano quotato</b> (punti in 3D con la quota; tolto = punti in 2D)</span></label>'+
    (gps?'<label class="osrow c2"><input type="checkbox" id="tiG" checked><span>Metti i punti nel <b>rilievo GPS</b> per l\'esportazione in Pregeo</span></label>':'')+
    (heShow&&gps&&!TOPO.N?'<p style="color:var(--ink2);font-size:12px;margin:4px 0">Con <b>ondulazione N</b> = 0 le quote mostrate sono ellissoidiche, cioè circa 40 m più alte di quelle sul mare. L\'export in Pregeo e giusto lo stesso. '+(TOPO.Nsug?'Dall\'ultimo rilievo ANLS la zona ha <b>N = '+fmt(TOPO.Nsug,3)+' m</b>: <a href="#" id="tiNs" style="color:var(--acc)">usa questo valore</a>.':'')+'</p>':'')+
-   (!heOk&&(noOrto||(gps&&F.tipo!=="anls"))&&gps&&!TOPO.N?'<p style="color:var(--warn);font-size:12px;margin:4px 0">Attenzione: l\'<b>ondulazione N</b> è 0. Per l\'export Pregeo GPS la quota ellissoidica deve essere quota + N, altrimenti i vettori sbagliano di qualche centimetro (con la base a 15 km circa 10 cm). '+(TOPO.Nsug?'Dall\'ultimo rilievo ANLS la zona ha <b>N = '+fmt(TOPO.Nsug,3)+' m</b>: <a href="#" id="tiNs" style="color:var(--acc)">usa questo valore</a>.':'In Campania N è circa 41&ndash;48 m.')+'</p>':'')+
-   ((noOrto||(gps&&F.tipo!=="anls"))?'<div class="prow"><label>Ondulazione N</label><input id="tiN" value="'+TOPO.N+'" style="max-width:90px"><span style="color:var(--ink2);font-size:11.5px;white-space:normal">m &mdash; '+(noOrto||heOk?'il file dà solo la quota ellissoidica: quota = ellissoidica &minus; N (0 = lascia l\'ellissoidica)':'serve per l\'export Pregeo: quota ellissoidica = quota + N (in Campania circa 41&ndash;48 m)')+'</span></div>':'')+
-   '<label class="osrow c2"><input type="checkbox" id="tiTr"'+(S.geo.set?" checked disabled":"")+'><span><b>Trasla le coordinate</b> vicino all\'origine'+
+   (plOn&&!heOk&&!noOrto&&!TOPO.N&&TOPO.Nsug?'<p style="color:var(--ink2);font-size:12px;margin:4px 0">Nella casella <b>ondulazione N</b> ho già messo il valore della zona, ricavato dall\'ultimo rilievo ANLS.</p>':!heOk&&(noOrto||(gps&&F.tipo!=="anls"))&&gps&&!TOPO.N?'<p style="color:var(--warn);font-size:12px;margin:4px 0">Attenzione: l\'<b>ondulazione N</b> è 0. Per l\'export Pregeo GPS la quota ellissoidica deve essere quota + N, altrimenti i vettori sbagliano di qualche centimetro (con la base a 15 km circa 10 cm). '+(TOPO.Nsug?'Dall\'ultimo rilievo ANLS la zona ha <b>N = '+fmt(TOPO.Nsug,3)+' m</b>: <a href="#" id="tiNs" style="color:var(--acc)">usa questo valore</a>.':'In Campania N è circa 41&ndash;48 m.')+'</p>':'')+
+   ((noOrto||(gps&&F.tipo!=="anls"))?'<div class="prow"><label>Ondulazione N</label><input id="tiN" value="'+(TOPO.N||(plOn&&!heOk&&!noOrto&&TOPO.Nsug)||0)+'" style="max-width:90px"><span style="color:var(--ink2);font-size:11.5px;white-space:normal">m &mdash; '+(noOrto||heOk?'il file dà solo la quota ellissoidica: quota = ellissoidica &minus; N (0 = lascia l\'ellissoidica)':'serve per l\'export Pregeo: quota ellissoidica = quota + N (in Campania circa 41&ndash;48 m)')+'</span></div>':'')+
+   (gps?'<label class="osrow c2"><input type="checkbox" id="tiRe"'+(plOn?" checked":"")+(S.geo.pl?" disabled":"")+'><span><b>Distanze reali</b>, come in Analist'+(S.geo.pl?' (il disegno è già così)':': il disegno resta sulle coordinate UTM, ma le distanze sono quelle vere sul terreno. Se lo togli restano le distanze ridotte UTM (fino a 40 cm in meno ogni km)'+(plOld?'. <b>Anche il disegno già aperto viene convertito</b>':''))+'</span></label>':'')+
+   '<label class="osrow c2" id="tiTrL"><input type="checkbox" id="tiTr"'+(S.geo.set?" checked disabled":"")+'><span><b>Trasla le coordinate</b> vicino all\'origine'+
      (S.geo.set?' (già attiva nel disegno: E '+fmt(S.geo.ox,0)+' N '+fmt(S.geo.oy,0)+')':' &mdash; di solito <b>non serve</b>: lasciato tolto, i punti stanno nelle loro coordinate UTM vere, anche nel DXF')+'</span></label>'+
    '<div class="mbtns"><button id="mb">Indietro</button><button id="mc">Annulla</button><button class="pri" id="mo">Importa</button></div>';
   modal.classList.add("show");
+  if(mbox.querySelector("#tiRe")){ const c=mbox.querySelector("#tiRe"), sh=()=>{ mbox.querySelector("#tiTrL").style.display=c.checked?"none":""; let V=res; if(c.checked){ const pl=S.geo.pl||plFrom(res); if(pl) V=plRes(res,F,pl); if(res.merged&&MG&&MG.res) res=MG.res; }
+      const tb=mbox.querySelector(".tiR").parentNode; mbox.querySelectorAll(".tiR").forEach(x=>x.remove()); tb.insertAdjacentHTML("beforeend",rowsOf(V.recs)); }; c.onchange=sh; sh(); }
   mbox.querySelector("#mb").onclick=()=>res.merged&&MG?mergeDialog():topoImport();
   if(mbox.querySelector("#tiNs")) mbox.querySelector("#tiNs").onclick=e=>{ e.preventDefault(); mbox.querySelector("#tiN").value=TOPO.Nsug; };
   mbox.querySelector("#mc").onclick=()=>ui.close();
@@ -5737,6 +5856,9 @@ function topoImportPreview(res){
         if(res.merged&&MG){ MG.items.forEach(mgReparse); MG.N=nv; mergeAnalyze(); if(!MG.res){ mergeDialog(); return; } res=MG.res; }
         else { const r2=parseAny(res.txt,res.fname,F); r2.fname=res.fname; r2.txt=res.txt; res=r2; } } }
     TOPO.lib.piano=g("#tiPQ").checked; tpSave();
+    const pl=g("#tiRe")&&g("#tiRe").checked?(S.geo.pl||plFrom(res)):null;
+    if(pl){ const op={nm:g("#tiNm").checked,q:g("#tiQ").checked,gps:gps&&g("#tiG")&&g("#tiG").checked,tr:false};
+      pushUndo(); if(!S.geo.pl) plSwitch(pl); const r=plRes(res,F,pl), n0=S.undo.length; topoCommit(r,op); if(S.undo.length>n0||n0>=120) S.undo.pop(); return; }
     topoCommit(res,{nm:g("#tiNm").checked,q:g("#tiQ").checked,gps:gps&&g("#tiG")&&g("#tiG").checked,tr:g("#tiTr").checked&&!S.geo.set});
   };
 }
@@ -5756,7 +5878,7 @@ function topoRebuild(quiet){
   /* punti del rilievo GPS non ancora nel registro */
   const byNm={}; rl.obs.forEach(o=>{ if(seen.has(o.nm)) return; (byNm[o.nm]=byNm[o.nm]||[]).push(o); });
   Object.keys(byNm).forEach(nm=>{ const a=byNm[nm]; let E=0,N=0,Q=0;
-    a.forEach(o=>{ const g=ecef2geo(o.X,o.Y,o.Z), u=geo2utm(g[0],g[1],TOPO.utm||33); E+=u[0]; N+=u[1]; Q+=(o.q!==undefined?o.q:g[2]-TOPO.N); });
+    a.forEach(o=>{ const g=ecef2geo(o.X,o.Y,o.Z), u=plEN(S.geo.pl,g[0],g[1],g[2]); E+=u[0]; N+=u[1]; Q+=(o.q!==undefined?o.q:g[2]-TOPO.N); });
     const r={nm,E:E/a.length,N:N/a.length,Q:Q/a.length}; regPut(r.nm,r.E,r.N,r.Q); if(!topoFind(nm)) todo.push(r); });
   /* etichette mancanti dei punti che ci sono */
   const lab={}; S.ents.forEach(e=>{ if(e.type==="text"&&e.pid) (lab[e.pid]=lab[e.pid]||{})[e.lk]=1; });
@@ -5813,7 +5935,7 @@ function topoCommit(res,o){
     regPut(st.nm,st.E,st.N,st.Q||0,true);
     if(!p) p=drawTopoPoint(st.nm,st.E-ox,st.N-oy,st.Q||0,L,{st:true});
     st.rows.forEach(r=>{ if(r.E!==undefined) addEnt({type:"line",layer:L.col,x1:st.E-ox,y1:st.N-oy,x2:r.E-ox,y2:r.N-oy,lt:TOPO.lib.collLT}); }); });
-  res.bases.forEach((b,i)=>{ if(b.unused||b.X==null) return; const g=ecef2geo(b.X,b.Y,b.Z), u=geo2utm(g[0],g[1],TOPO.utm||33);
+  res.bases.forEach((b,i)=>{ if(b.unused||b.X==null) return; const g=ecef2geo(b.X,b.Y,b.Z), u=plEN(S.geo.pl,g[0],g[1],g[2]);
     if(Math.hypot(u[0]-cx,u[1]-cy)>500) return;
     if(!topoFind(b.nm)) drawTopoPoint(b.nm,u[0]-ox,u[1]-oy,g[2]-TOPO.N,L,{st:true});
     R.forEach(r=>{ if(r.b===i) addEnt({type:"line",layer:L.col,x1:u[0]-ox,y1:u[1]-oy,x2:r.E-ox,y2:r.N-oy,lt:TOPO.lib.collLT}); }); });
@@ -5986,7 +6108,7 @@ function gpsFromDrawing(bid){
   const sel=S.ents.filter(e=>S.sel.has(e.id)&&e.type==="point"&&e.nm);
   if(!sel.length){ ui.close(); return say("Seleziona prima nel disegno i punti (con nome) da mettere nel rilievo GPS, poi ripeti il comando"); }
   const rl=rlGet(), ox=S.geo.set?S.geo.ox:0, oy=S.geo.set?S.geo.oy:0; let n=0;
-  sel.forEach(p=>{ const g=utm2geo(p.x+ox,p.y+oy,TOPO.utm||33), he=(p.q0!==undefined?p.q0:(p.z||0))+TOPO.N, c=geo2ecef(g[0],g[1],he);
+  const Nd=S.geo.pl?plNd():TOPO.N; sel.forEach(p=>{ const he=(p.q0!==undefined?p.q0:(p.z||0))+Nd, g=plInv(S.geo.pl,p.x+ox,p.y+oy,he), c=geo2ecef(g[0],g[1],he);
     rl.obs.push({nm:String(p.nm),b:bid,X:c[0],Y:c[1],Z:c[2],h:0,cov:null,pdop:1,tipo:"GRAFICA",com:""}); n++; });
   say(n+" punti aggiunti al rilievo GPS"); gpsDialog();
 }
@@ -6144,7 +6266,7 @@ function libPropDialog(){
 function topoNextNum(){ let m=0; topoPts().forEach(p=>{ const s=String(p.nm); if(/^\d+$/.test(s)) m=Math.max(m,parseInt(s,10)); }); rlGet().obs.forEach(o=>{ if(/^\d+$/.test(o.nm)) m=Math.max(m,parseInt(o.nm,10)); }); return String(m+1); }
 function topoObsFromPoint(nm,x,y,Q,bid,tipo){
   const ox=S.geo.set?S.geo.ox:0, oy=S.geo.set?S.geo.oy:0;
-  const g=utm2geo(x+ox,y+oy,TOPO.utm||33), c=geo2ecef(g[0],g[1],(+Q||0)+TOPO.N);
+  const he=(+Q||0)+(S.geo.pl?plNd():TOPO.N), g=plInv(S.geo.pl,x+ox,y+oy,he), c=geo2ecef(g[0],g[1],he);
   return {nm:String(nm),b:bid,X:c[0],Y:c[1],Z:c[2],h:0,cov:null,pdop:1,tipo:tipo||"MISURA",com:""};
 }
 /* se un punto creato con Misura cambia quota, aggiorno anche la sua riga nel libretto */
@@ -6413,10 +6535,10 @@ function renderTopoPanel(){
       '<div><span>Misure GPS</span><b>'+nO+'</b></div><div><span>Basi GPS</span><b>'+rl.bases.length+'</b></div>'+
       rl.bases.map(b=>'<div><span>&nbsp; '+escH(b.nm)+'</span><b>'+rl.obs.filter(o=>o.b===b.id).length+'</b></div>').join("")+
       '<div><span>Piano quotato</span><b>'+(TOPO.lib.piano?"3D":"2D")+'</b></div>'+
-      '<div><span>Sistema</span><b>UTM '+(TOPO.utm||33)+' ETRF2000</b></div>'+
+      (S.geo.pl?'<div><span>Sistema</span><b>'+(S.geo.pl.u?'UTM '+(TOPO.utm||33)+',<br>distanze reali':'Distanze reali,<br>base in 0,0')+'</b></div>':'<div><span>Sistema</span><b>UTM '+(TOPO.utm||33)+' ETRF2000</b></div>')+
       '<div><span>Traslazione</span><b>'+(S.geo.set?"E "+fmt(S.geo.ox,0)+"<br>N "+fmt(S.geo.oy,0):"nessuna")+'</b></div></div>'+
       (S.geo.set?'<div class="sec">Coordinate</div>'+tpBtn("topo.untrasla","move","Riporta alle coordinate vere"):'')+
-      '<div class="sec">Svuota</div>'+tpBtn("topo.gpsclear","erase","Svuota il rilievo GPS");
+      (S.geo.pl?'<div class="sec">Coordinate</div>'+(S.geo.pl.u?'':tpBtn("topo.reale","move","Porta sulle coordinate UTM"))+tpBtn("topo.inutm","move","Usa le distanze ridotte UTM"):plUtmDraw()?'<div class="sec">Coordinate</div>'+tpBtn("topo.reale","move","Porta il disegno in distanze reali"):'')+'<div class="sec">Svuota</div>'+tpBtn("topo.gpsclear","erase","Svuota il rilievo GPS");
   }
   box.innerHTML=h;
   box.querySelectorAll("[data-tt]").forEach(b=>b.onclick=()=>{ TOPO.tab=b.dataset.tt; tpSave(); renderTopoPanel(); });
@@ -6494,14 +6616,24 @@ function applyCfgObj(o){ try{
   if(o.pals&&o.uiver===6){ palsSaved=true; Object.keys(o.pals).forEach(k=>{ if(PALSTATE[k]) PALSTATE[k]=o.pals[k]; }); }
   else { palDefaults(); S.palIcons=true; }   /* prima volta con le barre nuove: le aggancio ai bordi */
 }catch(e){} }
-const LSKEY="agrimensoram.autosave.v1";
+const LSKEY="agrimensoram.autosave.v1", LSPREV="agrimensoram.ultimo.v1";
+/* il programma si apre vuoto; l'ultimo lavoro si riprende da File > Riprendi l'ultimo disegno. Se la pagina viene solo ricaricata il disegno resta */
+function ricarica(){ try{ const r=sessionStorage.getItem("agrimensoram.on")==="1"; sessionStorage.setItem("agrimensoram.on","1"); return r; }catch(e){ return false; } }
+function tieniUltimo(){ let t=null; try{ t=localStorage.getItem(LSKEY); if(!t||!(JSON.parse(t).ents||[]).length) return; localStorage.removeItem(LSKEY); localStorage.setItem(LSPREV,t); }catch(e){ try{ if(t){ localStorage.removeItem(LSPREV); localStorage.setItem(LSPREV,t); } }catch(e2){} } }
+async function riprendi(){ let o=null; try{ o=JSON.parse(localStorage.getItem(LSPREV)||"null"); }catch(e){} if(!o||!o.ents||!o.ents.length) return say("Non c'\u00e8 un disegno precedente da riprendere");
+  if(S.ents.length&&!await ui.confirm("Riprendi l'ultimo disegno","Il disegno attuale viene sostituito (puoi tornare indietro con Annulla). Procedere?","Riprendi","Annulla")) return;
+  pushUndo(); S.ents=o.ents; S.layers=o.layers&&o.layers.length?o.layers:S.layers; S.cur=0; S.nextId=o.n||(1+S.ents.reduce((m,e)=>Math.max(m,e.id||0),0)); S.geo=o.geo||{ox:0,oy:0,set:false}; S.rl=o.rl||{bases:[],obs:[]}; S.blocks=o.blocks||{}; if(o.imgs) Object.assign(S.imgs,o.imgs); if(o.unit&&UNITS[o.unit]) S.unit=o.unit; S.docName=null; docStyles(o); applyUnits(); S.sel.clear(); renderTopoPanel(); renderLayers(); renderProps(); zoomExtents(); info(); say("Ultimo disegno ripreso: "+S.ents.length+" oggetti"); }
 function imgsUsed(){ const o={}; S.ents.forEach(e=>{ if(e.type==="image"&&S.imgs[e.img]) o[e.img]=S.imgs[e.img]; }); return o; }
-function autosave(){ const base={tstyles:S.tstyles,ltypes:S.ltypes,ents:S.ents,layers:S.layers,view:S.view,n:S.nextId,geo:S.geo,rl:S.rl,blocks:S.blocks};
-  try{ localStorage.setItem(LSKEY,JSON.stringify(Object.assign({imgs:imgsUsed()},base))); }
-  catch(e){ try{ localStorage.setItem(LSKEY,JSON.stringify(base)); if(!S.extra.asWarn&&Object.keys(imgsUsed()).length){ S.extra.asWarn=true; say("Le immagini sono troppo grandi per il salvataggio automatico: salva il disegno con nome (File › Salva)"); } }catch(e2){} } }
-function autoload(){ try{ const t=localStorage.getItem(LSKEY); if(!t) return false;
+function autosave(){ const base={unit:S.unit,tstyles:S.tstyles,ltypes:S.ltypes,ents:S.ents,layers:S.layers,view:S.view,n:S.nextId,geo:S.geo,rl:S.rl,blocks:S.blocks};
+  const full=JSON.stringify(Object.assign({imgs:imgsUsed()},base));
+  try{ sessionStorage.setItem(LSKEY,full); }catch(e){ try{ sessionStorage.setItem(LSKEY,JSON.stringify(base)); }catch(e2){ try{ sessionStorage.removeItem(LSKEY); }catch(e3){} } }
+  if(!S.ents.length) return;      /* una finestra vuota non cancella il lavoro salvato da un'altra */
+  try{ localStorage.setItem(LSKEY,full); return; }catch(e){ try{ localStorage.removeItem(LSCLIP); }catch(e2){} }
+  try{ localStorage.setItem(LSKEY,full); }
+  catch(e){ try{ localStorage.setItem(LSKEY,JSON.stringify(base)); if(!S.extra.asWarn&&Object.keys(imgsUsed()).length){ S.extra.asWarn=true; say("Le immagini sono troppo grandi per il salvataggio automatico: salva il disegno con nome (File › Salva)"); } }catch(e2){ try{ localStorage.removeItem(LSPREV); localStorage.setItem(LSKEY,JSON.stringify(base)); }catch(e3){} } } }
+function autoload(){ try{ const t=sessionStorage.getItem(LSKEY)||localStorage.getItem(LSKEY); if(!t) return false;
   const o=JSON.parse(t); if(!o||!o.ents||!o.ents.length) return false;
-  S.ents=o.ents; S.layers=(o.layers&&o.layers.length)?o.layers:S.layers; S.view=o.view||S.view;
+  S.ents=o.ents; S.layers=(o.layers&&o.layers.length)?o.layers:S.layers; S.view=o.view||S.view; if(o.unit&&UNITS[o.unit]) S.unit=o.unit;
   S.nextId=o.n||(1+S.ents.reduce((m,e)=>Math.max(m,e.id||0),0)); if(o.geo)S.geo=o.geo; if(o.rl)S.rl=o.rl; if(o.blocks)S.blocks=o.blocks; if(o.imgs) Object.assign(S.imgs,o.imgs); docStyles(o); return true; }catch(e){ return false; } }
 setInterval(autosave,15000);
 window.addEventListener("beforeunload",autosave);
@@ -6536,6 +6668,7 @@ Object.assign(IC,{
  zwin:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b" d="M6.8 7.6h6.4v4.8H6.8z"/>',
  zin:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M10 6.7v6.6M6.7 10h6.6"/>',
  zout:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M6.7 10h6.6"/>',
+ zext:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M6.6 8.6v-2h2M13.4 8.6v-2h-2M6.6 11.4v2h2M13.4 11.4v2h-2M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8"/>',
  zprev:'<circle class="gl" cx="10" cy="10" r="6.8"/><path class="h2" d="M15 15l6 6"/><path class="b2" d="M13.4 10H7.4M9.4 7.4L6.8 10l2.6 2.6"/>',
  bgK:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#000"/>', bgW:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#fff"/>', bgG:'<rect x="3.5" y="4.5" width="17" height="15" style="fill:#212830"/>',
  theme:'<circle class="gl" cx="12" cy="12" r="8.5"/><path class="wf" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/>',
@@ -7311,7 +7444,7 @@ const PG7T=/^[RNVGrnvg][CTPctp]$|^P[A-Z]$/;
       keep.push(l); });
     const r=o(keep.join("\n")); r.recs.filter(x=>x.gps).forEach((x,i)=>{ x.cod=desc[i]||""; });
     /* la base può avere la sua altezza d'antenna: la baseline parte dal centro dell'antenna */
-    r.recs.forEach(x=>{ const B=x.gps&&r.bases[x.b]; if(!B||!B.h) return; const u=upVec(B.X,B.Y,B.Z), X=x.X+u[0]*B.h, Y=x.Y+u[1]*B.h, Z=x.Z+u[2]*B.h, g=ecef2geo(X,Y,Z), p=geo2utm(g[0],g[1],TOPO.utm||33); Object.assign(x,{X,Y,Z,lat:g[0],lon:g[1],he:g[2],E:p[0],N:p[1],Q:g[2]-TOPO.N}); });
+    r.recs.forEach(x=>{ const B=x.gps&&r.bases[x.b]; if(!B||!B.h) return; const u=upVec(B.X,B.Y,B.Z), X=x.X+u[0]*B.h, Y=x.Y+u[1]*B.h, Z=x.Z+u[2]*B.h, g=ecef2geo(X,Y,Z), p=plEN(PLN,g[0],g[1],g[2]); Object.assign(x,{X,Y,Z,lat:g[0],lon:g[1],he:g[2],E:p[0],N:p[1],Q:g[2]-TOPO.N}); });
     /* righe 4 e 5: rilievo per allineamenti e squadri */
     { const K={}; r.recs.forEach(x=>{ if(!K[x.nm]) K[x.nm]=x; }); (r.cele||[]).forEach(s=>{ if(s.E!==undefined&&!K[s.nm]) K[s.nm]={E:s.E,N:s.N,Q:s.Q}; });
       let ln=null; const todo=[]; all.forEach(f=>{ if(f[0]==="4") ln={a:f[1],b:f[2],c:numIt(f[3])||0}; else if(f[0]==="5"&&ln&&numIt(f[2])!==null&&numIt(f[3])!==null) todo.push({ln,nm:f[1],p:numIt(f[2]),q:numIt(f[3]),d:f[4]||""}); });
@@ -7471,7 +7604,7 @@ mergeTxtDialog=function(){ const c=TOPO.mgTxt=Object.assign({mode:"dbl",del:"|",
     q("#mtD").onchange=()=>{ c.del=q("#mtD").value; again(); }; q("#mtC").onchange=()=>{ const v=parseInt(q("#mtC").value,10); c.dec=isFinite(v)?Math.max(0,Math.min(4,v)):3; again(); };
     mbox.querySelectorAll("[data-sg]").forEach(x=>x.onchange=()=>{ MG.items[+x.dataset.sg].sig=x.value.trim(); again(); }); mbox.querySelectorAll("[data-rm]").forEach(x=>x.onclick=()=>{ const it=MG.items.splice(+x.dataset.rm,1)[0]; MG.skip=[]; if(!MG.items.length){ MG=null; return ui.close(); } if(it.ref) (MG.items.find(y=>!y.res.recs.some(r=>r.loc))||MG.items[0]).ref=true; mgForTxt(); });
     q("#mtAdd").onclick=async()=>{ if(await mgLoad()) mgForTxt(); }; q("#mb").onclick=()=>mergeDialog(); q("#mc").onclick=()=>{ MG=null; ui.close(); }; if(q("#mtNs")) q("#mtNs").onclick=e=>{ e.preventDefault(); MG.Noff=!MG.Noff; if(MG.Noff) MG.items.forEach(mgReparse); mgForTxt(); };
-    const save=async imp=>{ let fn=q("#mtN").value.trim()||"Rilievi uniti.txt"; if(!/\.(txt|csv|asc)$/i.test(fn)) fn=fn.replace(/\.dat$/i,"")+".txt"; c.fn=fn; tpSave(); const n=MG.items.length; ui.close(); const ok=await saveAs(fn,txt,"text/plain"); if(ok) say(R.rows.length+" punti di "+n+" rilievi salvati in "+fn); if(imp&&ok!==false){ TOPO.fmtId="auto"; TOPO.pdfSrc=""; MG=null; topoImportRead(txt,fn); } };
+    const save=async imp=>{ let fn=q("#mtN").value.trim()||"Rilievi uniti.txt"; if(!/\.(txt|csv|asc)$/i.test(fn)) fn=fn.replace(/\.dat$/i,"")+".txt"; c.fn=fn; tpSave(); const n=MG.items.length; ui.close(); const ok=await saveAs(fn,txt,"text/plain"); if(ok) say(R.rows.length+" punti di "+n+" rilievi salvati in "+fn); if(imp&&ok!==false){ TOPO.fmtId="auto"; TOPO.pdfSrc=""; MG=null; PLWANT=true; try{ topoImportRead(txt,fn); } finally{ PLWANT=false; } } };
     q("#mo").onclick=()=>save(false); q("#mtG").onclick=()=>save(true); };
   redraw(); };
 
@@ -7591,6 +7724,211 @@ function mlFlip(){ if(!S.extra.mlP||S.extra.mlP==="c") return say("Il muro \u00e
 { const o=document.createElement("button"); o.id="mlBtn"; o.textContent="CAMBIA LATO"; o.title="Il muro passa dall'altra parte dei punti cliccati (tasto L)"; o.style.display="none"; o.onclick=mlFlip; const t=document.getElementById("tbar"); t.insertBefore(o,t.lastElementChild);
   const p=paintTools; paintTools=function(){ p(); o.style.display=S.tool==="mline"&&S.extra.mlP&&S.extra.mlP!=="c"?"":"none"; }; }
 
+
+/* ============================================================
+   V1.3 — PORTE E FINESTRE: vano nel muro con taglio automatico
+   Misure delle opzioni in metri. x lungo il muro, y dentro il muro dal filo cliccato.
+   ============================================================ */
+const VN_DEF={tipo:"porta",batt:"auto",L:1.2,s:0.3,auto:true,lato:"e",inf:"c",pi:"c",off:0,cut:true,ante:"0",cern:"sx",apre:"i"};
+S.vn=Object.assign({},VN_DEF); S.arr={cat:"Soggiorno",pb:"mc",mur:true,lay:false};
+const mU=()=>1/U().toM, RED={col:"#ff4d4d",aci:1};
+const vnFree=e=>{ if(e.vn||e.sy||(e.type!=="line"&&e.type!=="pline"&&e.type!=="hatch")) return false; const L=lay(e); return L.vis&&!L.lock; };
+/* segmenti dritti vicini a un punto */
+function vnSegs(p,far){ const o=[]; S.ents.forEach(e=>{ if(e.type==="hatch"||!vnFree(e)) return; const b=bboxEnt(e); if(p.x<b.x1-far||p.x>b.x2+far||p.y<b.y1-far||p.y>b.y2+far) return;
+  segsOf(e).forEach(s=>{ const L=dist(s[0],s[1]); if(L>1e-9) o.push({e,a:s[0],b:s[1],L}); }); }); return o; }
+function vnNear(p,min){ const m=mU(), tol=Math.max(16/S.view.z,.03*m), G=vnSegs(p,tol+1.2*m); let best=null;
+  [min,0].some(q=>{ let bd=tol; G.forEach(g=>{ if(g.L<q) return; const d=dist(closestOnSeg(p,g.a,g.b).p,p); if(d<=bd){ bd=d; best=g; } }); return best; });
+  if(!best) return null; let u=P((best.b.x-best.a.x)/best.L,(best.b.y-best.a.y)/best.L); if(u.x<-1e-9||(Math.abs(u.x)<=1e-9&&u.y<0)) u=P(-u.x,-u.y);
+  const n=P(-u.y,u.x), t=(p.x-best.a.x)*u.x+(p.y-best.a.y)*u.y; return {g:best,G,u,n,q:P(best.a.x+u.x*t,best.a.y+u.y*t)}; }
+/* muro sotto il punto: filo cliccato, direzione, da che parte sta lo spessore */
+function vnFind(p){ const O=S.vn, m=mU(), N=vnNear(p,O.L*m*.999); if(!N) return null; const {u,n,q}=N, c=[];
+  N.G.forEach(g=>{ if(g===N.g) return; const ux=(g.b.x-g.a.x)/g.L, uy=(g.b.y-g.a.y)/g.L; if(Math.abs(ux*u.y-uy*u.x)>.003) return; const d=(g.a.x-q.x)*n.x+(g.a.y-q.y)*n.y, A=Math.abs(d); if(A<.03*m||A>.8*m) return;
+    const t1=(g.a.x-q.x)*u.x+(g.a.y-q.y)*u.y, t2=(g.b.x-q.x)*u.x+(g.b.y-q.y)*u.y; if(Math.min(t1,t2)>.02*m||Math.max(t1,t2)<-.02*m) return; c.push(d); });
+  const s0=O.s*m; c.sort((a,b)=>Math.abs(a)-Math.abs(b)); const hit=c.find(d=>Math.abs(Math.abs(d)-s0)<.003*m), d=hit!==undefined?hit:c[0], ok=d!==undefined;
+  let sg=ok?Math.sign(d):(((S.cur_w.x-q.x)*n.x+(S.cur_w.y-q.y)*n.y)<0?-1:1); if(!ok&&S.extra.vnFlip) sg=-sg;
+  return vnPlace(q,u,P(n.x*sg,n.y*sg),ok&&O.auto?Math.abs(d):s0,N.g.e,ok); }
+function vnDir(a,b){ const L=dist(a,b); if(L<1e-9) return null; const u=P((b.x-a.x)/L,(b.y-a.y)/L), k=S.extra.vnFlip?-1:1; return vnPlace(a,u,P(-u.y*k,u.x*k),S.vn.s*mU(),null,false); }
+function vnPlace(q,u,n,s,e,ok){ const O=S.vn, m=mU(), w=O.L*m, x=O.off*m-(O.pi==="c"?w/2:O.pi==="dx"?w:0); return {o:P(q.x+u.x*x,q.y+u.y*x),u,n,s,w,e,ok}; }
+/* disegno del vano: come nel DXF di riferimento (telaio 5 cm, montanti 3 cm, asse che sporge 30 cm) */
+function vnEnts(F,O){ O=O||S.vn; const m=mU(), {w,s,u,n}=F, X=(x,y)=>P(F.o.x+u.x*x+n.x*y,F.o.y+u.y*x+n.y*y), out=[];
+  const ln=(x1,y1,x2,y2,k)=>{ const a=X(x1,y1), b=X(x2,y2); out.push(Object.assign({type:"line",x1:a.x,y1:a.y,x2:b.x,y2:b.y},k||RED)); };
+  const est=(O.lato==="e")!==!!(F.ok&&S.extra.vnFlip), yE=est?0:s, yI=est?s:0, W={wall:1};
+  ln(0,0,0,s,W); ln(w,0,w,s,W);
+  const fc=O.tipo==="sopra"?W:RED; ln(0,0,w,0,fc); ln(0,s,w,s,fc);
+  if(O.tipo==="porta") ln(w/2,-.3*m,w/2,s+.3*m);
+  else { const t=Math.min(.025*m,s/4), k=Math.min(.03*m,w/8), y=O.inf==="c"?s/2:O.inf==="e"?yE+(yE?-t:t):yI+(yI?-t:t), two=O.tipo==="finestra"&&(O.batt==="2"||(O.batt==="auto"&&w>.9*m+1e-9)), D=O.tipo==="sopra"?Object.assign({lt:"TRCO",lts:.4},RED):RED;
+    if(O.tipo==="sopra"){ [y-t,y+t].forEach(v=>{ ln(0,v,k,v); ln(k,v,w-k,v,D); ln(w-k,v,w,v); }); ln(k,y,w-k,y,D); }
+    else { ln(0,y-t,w,y-t); ln(0,y+t,w,y+t); if(two){ ln(k,y,w/2-k/2,y); ln(w/2+k/2,y,w-k,y); ln(w/2-k/2,y-t,w/2-k/2,y+t); ln(w/2+k/2,y-t,w/2+k/2,y+t); } else ln(k,y,w-k,y); }
+    ln(k,y-t,k,y+t,D); ln(w-k,y-t,w-k,y+t,D); }
+  if(O.ante!=="0"&&O.tipo!=="sopra"){ const y=O.apre==="i"?yI:yE, g=y===0?-1:1, lf=(hx,dx,r)=>{ ln(hx,y,hx,y+g*r); const c=X(hx,y), a=X(hx,y+g*r), b=X(hx+dx*r,y); let a1=norm(Math.atan2(a.y-c.y,a.x-c.x)), a2=norm(Math.atan2(b.y-c.y,b.x-c.x)); if(norm(a2-a1)>Math.PI) [a1,a2]=[a2,a1]; out.push(Object.assign({type:"arc",cx:c.x,cy:c.y,r,a1,a2},RED)); };
+    if(O.ante==="2"){ lf(0,1,w/2); lf(w,-1,w/2); } else O.cern==="sx"?lf(0,1,w):lf(w,-1,w); }
+  return out; }
+/* toglie dal disegno le linee del muro che passano nel vano */
+function vnCut(F){ const {u,n,w,s}=F, tl=.002*mU(), eps=1e-7, cov=[0,0], res=[]; let cut=0;
+  const loc=p=>{ const x=p[0]-F.o.x, y=p[1]-F.o.y; return [x*u.x+y*u.y,x*n.x+y*n.y]; };
+  S.ents.forEach(e=>{ if(!vnFree(e)) return res.push(e); const hz=e.type==="hatch", p=e.type==="line"?[[e.x1,e.y1],[e.x2,e.y2]]:e.pts, cl=hz||(!!e.closed&&p.length>2), N=cl?p.length:p.length-1, ch=[], fac=[0,0]; let cur=null, hit=false, st=false, en=false;
+    for(let i=0;i<N;i++){ const A=p[i], B=p[(i+1)%p.length], a=loc(A), b=loc(B), L=b[0]-a[0], y=(a[1]+b[1])/2; let lo=0, hi=0;
+      const f=Math.abs(y)<=tl?0:Math.abs(y-s)<=tl?1:-1;
+      if(Math.abs(a[1]-b[1])<=tl&&Math.abs(L)>tl&&y>=-tl&&y<=s+tl&&(!hz||f>=0)){ const t1=-a[0]/L, t2=(w-a[0])/L; lo=Math.max(0,Math.min(t1,t2)); hi=Math.min(1,Math.max(t1,t2)); }
+      if((hi-lo)*Math.abs(L)<=tl){ if(!cur) cur=[A]; cur.push(B); if(!i) st=true; if(i===N-1) en=true; continue; }
+      hit=true; if(f>=0){ fac[f]=1; if(!hz) cov[f]+=(hi-lo)*Math.abs(L); }
+      if(lo>eps){ if(!cur) cur=[A]; cur.push([A[0]+(B[0]-A[0])*lo,A[1]+(B[1]-A[1])*lo]); if(!i) st=true; }
+      if(cur){ ch.push(cur); cur=null; }
+      if(hi<1-eps){ cur=[[A[0]+(B[0]-A[0])*hi,A[1]+(B[1]-A[1])*hi],B]; if(i===N-1) en=true; } }
+    if(!hit) return res.push(e); if(cur) ch.push(cur);
+    if(cl&&st&&en&&ch.length>1){ const z=ch.pop(); ch[0]=z.concat(ch[0].slice(1)); }
+    if(hz&&!(fac[0]&&fac[1]&&ch.length===2)) return res.push(e);
+    cut++; ch.forEach((c,i)=>{ const o=cloneEnt(e); if(i) o.id=S.nextId++; if(e.type==="line"){ o.x1=c[0][0]; o.y1=c[0][1]; o.x2=c[1][0]; o.y2=c[1][1]; } else { o.pts=c.map(q=>[q[0],q[1]]); if(!hz) o.closed=false; } res.push(o); }); });
+  S.ents=res; return {cut,ok:cov.every(v=>v>=w-2*tl)}; }
+function vnRun(F){ const O=S.vn, E=vnEnts(F); pushUndo(); const r=O.cut?vnCut(F):null, g=newGrp(), W=F.e;
+  E.forEach(o=>{ const wl=o.wall; delete o.wall; o.layer=S.cur; if(wl&&W){ o.layer=W.layer; ["col","aci","lt","lw","lts"].forEach(k=>{ if(W[k]!==undefined&&W[k]!==null) o[k]=W[k]; }); } o.id=S.nextId++; o.grp=g; o.vn=1; S.ents.push(o); });
+  const t=vnName()+" "+fus(F.w)+", muro "+fus(F.s); if(!O.cut) return t+" inserita. Clicca il punto della prossima, tasto destro per finire";
+  return r.ok?t+" inserita, muro tagliato. Clicca il punto della prossima, tasto destro per finire":r.cut?t+" inserita, ma il muro \u00e8 pi\u00f9 corto del vano o manca uno dei due fili: controlla il risultato":t+" inserita: qui non c'erano linee di muro da tagliare"; }
+const vnName=()=>S.vn.tipo==="porta"?"Porta/balcone":S.vn.tipo==="sopra"?"Finestra sopralluce":"Finestra";
+defT("vano",{nm:"Porte e finestre",n:1,prev0:1,nolab:1,pr:["Clicca sul filo del muro (L = scambia interno ed esterno, tasto destro = fine)","Qui non c'\u00e8 un muro: clicca un secondo punto per dare la direzione (L = cambia lato)"],
+  init:async()=>{ if(!await vnAsk()) return false; S.extra.vnFlip=false; },
+  prev:(q,p)=>{ const F=q.length?vnDir(q[0],p):vnFind(p); if(!F) return; vnEnts(F).forEach(o=>{ delete o.wall; pvE(o); }); const c=w2s(F.o.x+F.u.x*F.w/2+F.n.x*F.s/2,F.o.y+F.u.y*F.w/2+F.n.y*F.s/2), k=(.3*mU()+F.s/2)*S.view.z+10, est=(S.vn.lato==="e")!==!!(F.ok&&S.extra.vnFlip), T=(t,d)=>{ ctx.fillText(t,c[0]+F.n.x*k*d,c[1]-F.n.y*k*d); };
+    ctx.setLineDash([]); ctx.fillStyle=CVT.pv; ctx.font="11px Arial"; ctx.textAlign="center"; ctx.textBaseline="middle"; T(est?"INTERNO":"ESTERNO",1); T((est?"ESTERNO":"INTERNO"),-1); ctx.textAlign="left"; const s=S.cur_px; ctx.fillText("vano "+fus(F.w)+"  muro "+fus(F.s)+(F.ok?"":" (muro non trovato)"),s.x+16,s.y+24); },
+  run:q=>{ const F=q.length>1?vnDir(q[0],q[1]):vnFind(q[0]); if(!F){ S.pts=[q[0]]; return; } return vnRun(F); }});
+function vnAsk(){ return new Promise(res=>{ const O=Object.assign({},S.vn), k=mU(), opt=(id,L)=>'<select id="'+id+'">'+L.map(a=>'<option value="'+a[0]+'"'+(String(O[id])===a[0]?" selected":"")+'>'+a[1]+'</option>').join("")+'</select>', row=(l,h)=>'<div class="prow"><label>'+l+'</label>'+h+'</div>', num=(id,v)=>'<input id="'+id+'" value="'+fu(v*k)+'"><span class="u">'+gsuf()+'</span>', chk=(id,t)=>'<label class="osrow c2"><input type="checkbox" id="'+id+'"'+(O[id]?" checked":"")+'><span>'+t+'</span></label>';
+  mbox.innerHTML=symTabs("vano")+'<div class="vnw"><div><div class="vnt">'+[["porta","Porta / balcone"],["finestra","Finestra"],["sopra","Finestra sopralluce"]].map(a=>'<button data-vt="'+a[0]+'"><span class="sth"></span>'+a[1]+'</button>').join("")+'</div><div id="vnP" class="vnp"></div><p class="note" id="vnN"></p></div><div>'+
+   '<fieldset class="gf"><legend>Misure</legend>'+row("Lunghezza vano",num("L",O.L))+row("Spessore muro",num("s",O.s))+chk("auto","Se trovo il muro, uso il suo spessore vero")+'<div id="rB">'+row("Battenti",opt("batt",[["auto","Automatico (2 oltre 90 cm)"],["1","1 battente"],["2","2 battenti"]]))+'</div></fieldset>'+
+   '<fieldset class="gf"><legend>Lato interno / esterno</legend>'+row("Il filo che clicco \u00e8",opt("lato",[["e","quello ESTERNO"],["i","quello INTERNO"]]))+'<div id="rI">'+row("Infisso",opt("inf",[["c","al centro del muro"],["e","a filo esterno"],["i","a filo interno"]]))+'</div><div id="rA">'+row("Anta aperta",opt("ante",[["0","non disegnarla"],["1","1 anta"],["2","2 ante"]]))+'<div id="rA2">'+row("Si apre verso",opt("apre",[["i","l'interno"],["e","l'esterno"]]))+'</div><div id="rA3">'+row("Cerniera",opt("cern",[["sx","a sinistra / in basso"],["dx","a destra / in alto"]]))+'</div></div></fieldset>'+
+   '<fieldset class="gf"><legend>Punto di inserimento</legend>'+row("Clicco",opt("pi",[["c","il centro del vano"],["sx","lo spigolo sinistro (o in basso)"],["dx","lo spigolo destro (o in alto)"]]))+row("Distanza dal clic",num("off",O.off))+'<p class="note">Esempio: clicca l\'angolo della stanza e scrivi la distanza. Positiva va a destra o in alto, col meno a sinistra o in basso.</p></fieldset>'+chk("cut","<b>Taglia da solo le linee del muro</b>")+'</div></div><div class="mbtns"><button id="mc">Annulla</button><button class="pri" id="mo">Inserisci</button></div>';
+  modal.classList.add("show"); const q=s=>mbox.querySelector(s); let done=false; const end=v=>{ if(done) return; done=true; res(v); };
+  const read=()=>{ ["batt","lato","inf","ante","apre","cern","pi"].forEach(i=>O[i]=q("#"+i).value); ["auto","cut"].forEach(i=>O[i]=q("#"+i).checked); ["L","s","off"].forEach(i=>{ const v=toN(q("#"+i).value); O[i]=v===null?NaN:v/k; }); };
+  const up=()=>{ read(); mbox.querySelectorAll("[data-vt]").forEach(b=>{ b.classList.toggle("on",b.dataset.vt===O.tipo); }); q("#rB").style.display=O.tipo==="finestra"?"":"none"; q("#rI").style.display=O.tipo==="porta"?"none":""; q("#rA").style.display=O.tipo==="sopra"?"none":""; q("#rA2").style.display=O.ante==="0"?"none":""; q("#rA3").style.display=O.ante==="1"?"":"none";
+    const good=O.L>0&&O.s>0; q("#vnP").innerHTML=good?vnThumb(O,1):""; q("#vnN").textContent=O.tipo==="finestra"&&O.batt==="1"&&O.L>.9?"Nel tuo DXF il battente unico arriva fino a 90 cm.":O.tipo==="porta"?"Soglie e asse in rosso, come nel tuo DXF.":O.tipo==="sopra"?"Il muro resta disegnato, l'infisso \u00e8 tratteggiato.":""; };
+  mbox.querySelectorAll("[data-vt]").forEach(b=>{ b.querySelector(".sth").innerHTML=vnThumb(Object.assign({},VN_DEF,{tipo:b.dataset.vt}),0); b.onclick=()=>{ O.tipo=b.dataset.vt; up(); }; });
+  q(".vnw").oninput=up; up(); symTabsOn(()=>end(false));
+  q("#mc").onclick=()=>{ ui.close(); end(false); };
+  q("#mo").onclick=()=>{ read(); const bad=!(O.L>0)?"L":!(O.s>0)?"s":isNaN(O.off)?"off":null; if(bad){ q("#vnN").textContent="Scrivi una misura giusta nella casella evidenziata."; q("#"+bad).focus(); q("#"+bad).select(); return; } S.vn=O; saveCfg(); ui.close(); end(true); };
+  }); }
+function vnThumb(O,big){ const m=mU(), w=O.L*m, s=O.s*m, fl=S.extra.vnFlip; S.extra.vnFlip=false; const E=vnEnts({o:P(0,0),u:P(1,0),n:P(0,1),s,w,ok:true},O); S.extra.vnFlip=fl; const e=Math.max(.35*m,w*.3); [0,s].forEach(y=>{ E.push({type:"line",x1:-e,y1:y,x2:0,y2:y},{type:"line",x1:w,y1:y,x2:w+e,y2:y}); });
+  if(big){ const h=(w+2*e)/22, up=O.lato==="e"; E.push({type:"text",x:-e,y:s+h*1.2,h,t:up?"INTERNO":"ESTERNO",rot:0},{type:"text",x:-e,y:-h*2.2,h,t:up?"ESTERNO":"INTERNO",rot:0}); const px=O.pi==="c"?w/2:O.pi==="dx"?w:0; E.push({type:"circle",cx:px-O.off*m,cy:0,r:h*.45,col:"#ffb300",pt:1}); }
+  return symSvg(E); }
+/* figura in miniatura */
+function symSvg(E){ let x1=1e18,y1=1e18,x2=-1e18,y2=-1e18; const ad=(x,y)=>{ x1=Math.min(x1,x); x2=Math.max(x2,x); y1=Math.min(y1,y); y2=Math.max(y2,y); };
+  const F=v=>+v.toPrecision(6), o=E.map(e=>{ const st=' style="fill:'+(e.pt||e.pat==="SOLID"?(e.col||"var(--ink)"):"none")+';stroke:'+(e.col||"var(--ink)")+'"'+(e.lt==="TRCO"?' stroke-dasharray="3 2"':'')+' vector-effect="non-scaling-stroke"';
+    if(e.type==="line"){ ad(e.x1,e.y1); ad(e.x2,e.y2); return '<path d="M'+F(e.x1)+' '+F(-e.y1)+'L'+F(e.x2)+' '+F(-e.y2)+'"'+st+'/>'; }
+    if(e.type==="pline"||e.type==="hatch"){ e.pts.forEach(p=>ad(p[0],p[1])); return '<path d="M'+e.pts.map(p=>F(p[0])+' '+F(-p[1])).join("L")+(e.closed||e.type==="hatch"?"Z":"")+'"'+st+'/>'; }
+    if(e.type==="circle"){ ad(e.cx-e.r,e.cy-e.r); ad(e.cx+e.r,e.cy+e.r); return '<circle cx="'+F(e.cx)+'" cy="'+F(-e.cy)+'" r="'+F(e.r)+'"'+st+'/>'; }
+    if(e.type==="ellipse"){ ad(e.cx-e.rx,e.cy-e.ry); ad(e.cx+e.rx,e.cy+e.ry); return '<ellipse cx="'+F(e.cx)+'" cy="'+F(-e.cy)+'" rx="'+F(e.rx)+'" ry="'+F(e.ry)+'"'+st+'/>'; }
+    if(e.type==="arc"){ const sp=norm(e.a2-e.a1), q=[]; for(let i=0;i<=16;i++){ const a=e.a1+sp*i/16, x=e.cx+e.r*Math.cos(a), y=e.cy+e.r*Math.sin(a); ad(x,y); q.push(F(x)+' '+F(-y)); } return '<path d="M'+q.join("L")+'"'+st+'/>'; }
+    if(e.type==="text"){ ad(e.x,e.y); ad(e.x+e.h*.65*e.t.length,e.y+e.h); return '<text x="'+F(e.x)+'" y="'+F(-e.y)+'" style="font-size:'+F(e.h*1.3)+'px;fill:var(--ink2);stroke:none">'+e.t+'</text>'; } return ""; }).join("");
+  const w=x2-x1||1, h=y2-y1||1, p=Math.max(w,h)*.04; return '<svg class="syv" viewBox="'+[x1-p,-y2-p,w+2*p,h+2*p].map(F).join(" ")+'">'+o+'</svg>'; }
+
+/* ============================================================
+   V1.3 — ARREDI in pianta (disegnati per AgrimensorAM, misure in metri)
+   (0,0) = centro del lato contro il muro; w larghezza, d profondita
+   ============================================================ */
+const aL=(x1,y1,x2,y2)=>({type:"line",x1,y1,x2,y2}), aC=(cx,cy,r)=>({type:"circle",cx,cy,r}), aE=(cx,cy,rx,ry)=>({type:"ellipse",cx,cy,rx,ry,rot:0}), aA=(cx,cy,r,a,b)=>({type:"arc",cx,cy,r,a1:norm(rad(a)),a2:norm(rad(b))}), aP=(pts,c)=>({type:"pline",closed:c!==false,pts});
+/* rettangolo, con angoli tondi se r>0 */
+function aR(x,y,w,h,r){ if(!r) return aP([[x,y],[x+w,y],[x+w,y+h],[x,y+h]]); r=Math.min(r,w/2,h/2); const p=[]; [[x+w-r,y+r,-90],[x+w-r,y+h-r,0],[x+r,y+h-r,90],[x+r,y+r,180]].forEach(c=>{ for(let i=0;i<=4;i++){ const a=rad(c[2]+i*22.5); p.push([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)]); } }); return aP(p); }
+const aRot=(E,x,y,g)=>{ const c=Math.cos(rad(g)), s=Math.sin(rad(g)); return E.map(e=>{ e=JSON.parse(JSON.stringify(e)); const f=(a,b)=>[x+a*c-b*s,y+a*s+b*c]; if(e.pts) e.pts=e.pts.map(p=>f(p[0],p[1])); if(e.type==="line"){ [e.x1,e.y1]=f(e.x1,e.y1); [e.x2,e.y2]=f(e.x2,e.y2); } if(e.cx!==undefined) [e.cx,e.cy]=f(e.cx,e.cy); if(e.type==="arc"){ e.a1=norm(e.a1+rad(g)); e.a2=norm(e.a2+rad(g)); } if(e.type==="ellipse") e.rot=g; return e; }); };
+/* sedia: guarda verso il basso (schienale in alto), centro in x,y */
+const aSe=(x,y,g)=>aRot([aR(-.21,-.21,.42,.4,.05),aR(-.21,.17,.42,.05,.02)],x,y,g||0);
+const aFu=(x,y,r)=>[aC(x,y,r),aC(x,y,r*.55),aL(x-r*1.15,y,x-r*.55,y),aL(x+r*.55,y,x+r*1.15,y),aL(x,y-r*1.15,x,y-r*.55),aL(x,y+r*.55,x,y+r*1.15)];
+const aDiv=(w,d,n)=>{ const b=.2,s=.18,k=(w-2*s)/n,o=[aR(-w/2,0,w,d,.06),aR(-w/2,0,s,d,.05),aR(w/2-s,0,s,d,.05),aL(-w/2+s,b,w/2-s,b)]; for(let i=0;i<n;i++) o.push(aR(-w/2+s+i*k,b,k,d-b-.02,.05)); return o; };
+const aLet=(w,d,n)=>{ const o=[aR(-w/2,0,w,d,.04),aL(-w/2,.05,w/2,.05)], k=w/n; for(let i=0;i<n;i++) o.push(aR(-w/2+i*k+.05,.1,k-.1,.38,.08)); o.push(aL(-w/2,.62,w/2,.62),aP([[-w/2,.62],[-w/2+w*.3,.95],[-w/2,.95]],false)); return o; };
+const aArm=(w,d,n)=>{ const o=[aR(-w/2,0,w,d),aL(-w/2,d-.02,w/2,d-.02),aL(-w/2+.03,d/2,w/2-.03,d/2)], k=w/n; for(let i=1;i<n;i++) o.push(aL(-w/2+i*k,d-.02,-w/2+i*k,d)); const g=Math.round(w/.12); for(let i=1;i<g;i++){ const x=-w/2+w*i/g; o.push(aL(x-.015,d/2-.2,x+.015,d/2+.2)); } return o; };
+const aTav=(w,d,l,t)=>{ const y=.35, o=[aR(-w/2,y,w,d,.02)]; for(let i=0;i<l;i++){ const x=-w/2+w*(i+.5)/l; o.push(...aSe(x,y-.1,180),...aSe(x,y+d+.1,0)); } if(t) o.push(...aSe(-w/2-.1,y+d/2,90),...aSe(w/2+.1,y+d/2,-90)); return o; };
+const aTon=(r,n)=>{ const c=r+.32, o=[aC(0,c,r)]; for(let i=0;i<n;i++){ const g=i*360/n; o.push(...aSe(-Math.sin(rad(g))*(r+.1),c+Math.cos(rad(g))*(r+.1),g)); } return o; };
+const aVas=(x,y,w,h)=>[aR(x,y,w,h,.06),aC(x+w/2,y+h/2,.035)], aRub=(x,y)=>[aC(x,y,.022),aL(x,y,x,y+.14)];
+const aBas=(w,d)=>[aR(-w/2,0,w,d),aL(-w/2,d-.02,w/2,d-.02)], aCroce=(w,d)=>[aL(-w/2,0,w/2,d),aL(-w/2,d,w/2,0)];
+const aWc=(w,d,bd)=>[bd?aL(-w*.42,0,w*.42,0):aR(-w/2,0,w,.17,.02),aP((()=>{ const y0=bd?0:.17, r=w*.48, yc=d-r*1.15, p=[[-w*.42,y0]]; for(let i=0;i<=14;i++){ const a=Math.PI+i*Math.PI/14; p.push([r*Math.cos(a),yc-r*1.15*Math.sin(a)]); } p.push([w*.42,y0]); return p; })()),aE(0,(bd?.33:.4)*d/.55+(bd?0:-.02),w*.3,d*.26)];
+const ARR=[
+ ["Soggiorno",[["Divano 2 posti",1.6,.9,(w,d)=>aDiv(w,d,2)],["Divano 3 posti",2.1,.9,(w,d)=>aDiv(w,d,3)],["Divano 4 posti",2.7,.95,(w,d)=>aDiv(w,d,4)],
+  ["Divano con penisola",2.6,1.65,(w,d)=>{ const b=.95,s=.18,c=.95,k=(w-s-c)/2; return [aP([[-w/2,0],[w/2,0],[w/2,d],[w/2-c,d],[w/2-c,b],[-w/2,b]]),aR(-w/2,0,s,b,.05),aL(-w/2+s,.2,w/2,.2),aR(-w/2+s,.2,k,b-.22,.05),aR(-w/2+s+k,.2,k,b-.22,.05),aR(w/2-c,.2,c-.02,d-.22,.05)]; }],
+  ["Divano ad angolo",2.6,2.2,(w,d)=>{ const b=.95,k=(w-b-.18)/2,h=(d-b-.18)/2; return [aP([[-w/2,0],[w/2,0],[w/2,b],[-w/2+b,b],[-w/2+b,d],[-w/2,d]]),aL(-w/2+.2,.2,w/2-.18,.2),aL(-w/2+.2,.2,-w/2+.2,d-.18),aR(w/2-.18,0,.18,b,.05),aR(-w/2,d-.18,b,.18,.05),aR(-w/2+.2,.2,b-.2,b-.2,.05),aR(-w/2+b,.2,k,b-.22,.05),aR(-w/2+b+k,.2,k,b-.22,.05),aR(-w/2+.2,b,b-.22,h,.05),aR(-w/2+.2,b+h,b-.22,h,.05)]; }],
+  ["Poltrona",.85,.85,(w,d)=>aDiv(w,d,1)],["Pouf",.5,.5,(w,d)=>[aR(-w/2,0,w,d,.1),aR(-w/2+.05,.05,w-.1,d-.1,.07)]],["Tavolino",1.1,.6,(w,d)=>[aR(-w/2,0,w,d,.03),aR(-w/2+.05,.05,w-.1,d-.1,.02)]],["Tavolino tondo",.8,.8,(w,d)=>[aE(0,d/2,w/2,d/2),aE(0,d/2,w/2-.05,d/2-.05)]],
+  ["Mobile TV",1.8,.45,(w,d)=>[aR(-w/2,0,w,d),aL(-w/6,0,-w/6,d),aL(w/6,0,w/6,d),aR(-w*.33,d*.4,w*.66,.06,.01)]],["Libreria",2,.35,(w,d)=>{ const n=Math.max(1,Math.round(w/.8)),o=[aR(-w/2,0,w,d)]; for(let i=0;i<n;i++){ const x=-w/2+i*w/n; if(i) o.push(aL(x,0,x,d)); o.push(aL(x,0,x+w/n,d)); } return o; }],
+  ["Camino",1.4,.6,(w,d)=>[aR(-w/2,0,w,d),aP([[-w*.32,d],[-w*.22,.12],[w*.22,.12],[w*.32,d]],false)]],["Pianoforte verticale",1.5,.6,(w,d)=>[aR(-w/2,0,w,d),aL(-w/2,d*.55,w/2,d*.55),aR(-w/2+.08,d*.6,w-.16,d*.32),...Array.from({length:13},(q,i)=>aL(-w/2+.08+(w-.16)*(i+1)/14,d*.6,-w/2+.08+(w-.16)*(i+1)/14,d*.92))]],
+  ["Pianoforte a coda",1.5,1.9,(w,d)=>{ const p=[[w/2,d],[-w/2,d],[-w/2,.35]]; for(let i=0;i<=8;i++){ const a=Math.PI+i*Math.PI/8; p.push([-w/2+w*.28+w*.28*Math.cos(a),.35-.35*Math.sin(a)*-1]); } p.push([w*.12,d*.42],[w*.3,d*.55],[w/2,d*.62]); return [aP(p),aL(-w/2,d-.28,w/2,d-.28),aR(-w/2+.07,d-.2,w-.14,.16)]; }],
+  ["Tappeto",2.3,1.6,(w,d)=>[aR(-w/2,0,w,d),aR(-w/2+.1,.1,w-.2,d-.2)]],["Lampada a terra",.4,.4,(w,d)=>[aE(0,d/2,w/2,d/2),aC(0,d/2,.03),aL(-w/2,d/2,w/2,d/2),aL(0,0,0,d)]]]],
+ ["Pranzo",[["Sedia",.45,.45,(w,d)=>aRot(aSe(0,0,180),0,.22,0)],["Tavolo 4 posti",1.2,.8,(w,d)=>aTav(w,d,2)],["Tavolo 6 posti",1.6,.9,(w,d)=>aTav(w,d,2,1)],["Tavolo 8 posti",2,1,(w,d)=>aTav(w,d,3,1)],["Tavolo 10 posti",2.6,1,(w,d)=>aTav(w,d,4,1)],["Tavolo quadrato 4 posti",.9,.9,(w,d)=>aTav(w,d,1,1)],["Tavolo tondo 4 posti",1.1,1.1,w=>aTon(w/2,4)],["Tavolo tondo 6 posti",1.4,1.4,w=>aTon(w/2,6)],["Tavolo ovale",1.8,1,(w,d)=>[aE(0,d/2+.35,w/2,d/2),...aSe(-w*.2,.22,180),...aSe(w*.2,.22,180),...aSe(-w*.2,d+.48,0),...aSe(w*.2,d+.48,0),...aSe(-w/2-.1,d/2+.35,90),...aSe(w/2+.1,d/2+.35,-90)]],
+  ["Sgabello",.38,.38,(w,d)=>[aE(0,d/2,w/2,d/2),aE(0,d/2,w/2-.04,d/2-.04)]],["Panca",1.4,.4,(w,d)=>[aR(-w/2,0,w,d,.03),aL(-w/2,.06,w/2,.06)]],["Credenza",1.8,.45,(w,d)=>[...aBas(w,d),aL(-w/6,d-.02,-w/6,d),aL(w/6,d-.02,w/6,d)]],["Vetrina",1,.4,(w,d)=>[aR(-w/2,0,w,d),aR(-w/2+.03,.03,w-.06,d-.06),aL(0,d-.03,0,d)]]]],
+ ["Cucina",[["Base",.6,.6,aBas],["Base ad angolo",.9,.9,(w,d)=>[aP([[-w/2,0],[w/2,0],[w/2,.6],[-w/2+.6,.6],[-w/2+.6,d],[-w/2,d]])]],["Pensile",.6,.35,(w,d)=>[aR(-w/2,0,w,d),...aCroce(w,d)].map(e=>Object.assign(e,{lt:"TRCO",lts:.5}))],
+  ["Piano cottura 4 fuochi",.6,.6,(w,d)=>[...aBas(w,d),aR(-w/2+.02,.05,w-.04,d-.12,.02),...aFu(-w*.22,d*.3,.075),...aFu(w*.22,d*.3,.09),...aFu(-w*.22,d*.65,.09),...aFu(w*.22,d*.65,.06)]],["Piano cottura 5 fuochi",.75,.6,(w,d)=>[...aBas(w,d),aR(-w/2+.02,.05,w-.04,d-.12,.02),...aFu(-w*.32,d*.3,.07),...aFu(w*.32,d*.3,.07),...aFu(-w*.32,d*.65,.08),...aFu(w*.32,d*.65,.06),...aFu(0,d*.47,.11)]],
+  ["Lavello 1 vasca",.6,.6,(w,d)=>[...aBas(w,d),...aVas(-w/2+.07,.12,w-.14,d-.22),...aRub(0,.07)]],["Lavello 2 vasche",.9,.6,(w,d)=>[...aBas(w,d),...aVas(-w/2+.05,.12,w/2-.07,d-.22),...aVas(.02,.12,w/2-.07,d-.22),...aRub(0,.07)]],["Lavello con gocciolatoio",1.2,.6,(w,d)=>[...aBas(w,d),...aVas(-w/2+.05,.12,w*.36,d-.22),...aRub(-w/2+.05+w*.18,.07),...Array.from({length:7},(q,i)=>aL(w*.02+i*w*.065,.14,w*.02+i*w*.065,d-.12))]],
+  ["Frigorifero",.6,.65,(w,d)=>[aR(-w/2,0,w,d,.02),aL(-w/2,d-.06,w/2,d-.06),aL(w/2-.08,d,w/2-.08,d+.03),...aCroce(w,d-.06)]],["Frigorifero 2 ante",.9,.7,(w,d)=>[aR(-w/2,0,w,d,.02),aL(-w/2,d-.06,w/2,d-.06),aL(0,d-.06,0,d),...aCroce(w,d-.06)]],["Lavastoviglie",.6,.6,(w,d)=>[...aBas(w,d),aL(-w/2,0,w/2,d-.02),aR(-w/2+.05,.05,w-.1,d-.14,.03)]],["Colonna forno",.6,.6,(w,d)=>[...aBas(w,d),aR(-w/2+.06,.08,w-.12,d-.18),aL(-w/2+.06,d-.05,w/2-.06,d-.05)]],["Cappa",.9,.5,(w,d)=>[aR(-w/2,0,w,d),aR(-.15,0,.3,.25),aL(-w/2,d,-.15,.25),aL(w/2,d,.15,.25)].map(e=>Object.assign(e,{lt:"TRCO",lts:.5}))],
+  ["Isola con sgabelli",2,1,(w,d)=>[aR(-w/2,.25,w,d,.02),...[-1,0,1].flatMap(i=>[aC(i*w*.3,.12,.18)])]],["Penisola",1.6,.7,(w,d)=>[aP([[-w/2,0],[w/2-d/2,0],...Array.from({length:9},(q,i)=>[w/2-d/2+d/2*Math.sin(i*Math.PI/8),d/2-d/2*Math.cos(i*Math.PI/8)]),[-w/2,d]])]],
+  ["Cucina lineare",3,.6,(w,d)=>{ const x=-w/2, f=(E,c)=>aRot(E,c,0,0); return [...aBas(w,d),aL(x+.6,0,x+.6,d),aL(x+.6,0,x,d-.02),aL(x,0,x+.6,d-.02),...f([...aVas(-.33,.12,.66,d-.22),...aRub(0,.07)],x+1.1),...f([aR(-.28,.05,.56,d-.12,.02),...aFu(-.13,d*.3,.07),...aFu(.13,d*.3,.08),...aFu(-.13,d*.65,.08),...aFu(.13,d*.65,.06)],w/2-.7)]; }],
+  ["Cucina ad angolo",3,2.4,(w,d)=>{ const x=-w/2, t=.6; return [aP([[x,0],[w/2,0],[w/2,t],[x+t,t],[x+t,d],[x,d]]),aP([[w/2,t-.02],[x+t-.02,t-.02],[x+t-.02,d]],false),aR(x,d-.6,t,.6),aL(x,d-.6,x+t,d),aL(x,d,x+t,d-.6),...aRot([...aVas(-.33,.12,.66,t-.22),...aRub(0,.07)],x+1.25,0,0),...aRot([aR(-.28,.05,.56,t-.12,.02),...aFu(-.13,.18,.07),...aFu(.13,.18,.08),...aFu(-.13,.39,.08),...aFu(.13,.39,.06)],w/2-.6,0,0)]; }]]],
+ ["Camera",[["Letto singolo",.9,2,(w,d)=>aLet(w,d,1)],["Letto a una piazza e mezza",1.2,2,(w,d)=>aLet(w,d,1)],["Letto matrimoniale 160",1.6,2,(w,d)=>aLet(w,d,2)],["Letto matrimoniale 180",1.8,2,(w,d)=>aLet(w,d,2)],["Matrimoniale con comodini",1.6,2,(w,d)=>[...aLet(w,d,2),aR(-w/2-.5,0,.45,.4,.02),aC(-w/2-.275,.2,.1),aR(w/2+.05,0,.45,.4,.02),aC(w/2+.275,.2,.1)]],["Letto a castello",.9,2,(w,d)=>[...aLet(w,d,1),...Array.from({length:4},(q,i)=>aL(w/2,d-.6+i*.12,w/2+.08,d-.6+i*.12)),aL(w/2+.08,d-.65,w/2+.08,d-.19)]],["Culla",.65,1.25,(w,d)=>[aR(-w/2,0,w,d,.03),aR(-w/2+.04,.04,w-.08,d-.08,.03),aR(-w/2+.1,.08,w-.2,.22,.05)]],
+  ["Comodino",.45,.4,(w,d)=>[aR(-w/2,0,w,d,.02),aC(0,d/2,.1),aC(0,d/2,.03)]],["Cassettiera",1.2,.5,(w,d)=>[...aBas(w,d),aL(0,d-.02,0,d),aL(-w*.3,d,-w*.2,d+.02),aL(w*.2,d+.02,w*.3,d)]],["Armadio 2 ante",1,.6,(w,d)=>aArm(w,d,2)],["Armadio 4 ante",2,.6,(w,d)=>aArm(w,d,4)],["Armadio 6 ante",3,.6,(w,d)=>aArm(w,d,6)],["Armadio scorrevole",2.4,.65,(w,d)=>[...aArm(w,d-.08,1),aR(-w/2,d-.08,w,.08),aL(-w/2,d-.04,.05,d-.04),aL(-.05,d-.02,w/2,d-.02)]],["Toeletta",1,.45,(w,d)=>[aR(-w/2,0,w,d,.02),aL(-w*.3,.04,w*.3,.04),aR(-.2,d+.02,.4,.32,.05)]],["Specchio",.8,.05,(w,d)=>[aR(-w/2,0,w,d),aL(-w/2,d*.6,w/2,d*.6)]]]],
+ ["Bagno",[["WC",.37,.55,(w,d)=>aWc(w,d)],["Bidet",.37,.55,(w,d)=>[...aWc(w,d,1),...aRub(0,.07)]],["Lavabo",.6,.48,(w,d)=>[aR(-w/2,0,w,d,.06),aE(0,d*.55,w*.38,d*.33),aC(0,d*.5,.02),...aRub(0,.06)]],["Lavabo doppio",1.2,.5,(w,d)=>[aR(-w/2,0,w,d,.03),...[-w/4,w/4].flatMap(x=>[aE(x,d*.56,w*.18,d*.32),aC(x,d*.5,.02),...aRub(x,.05)])]],["Lavabo con mobile",.9,.5,(w,d)=>[...aBas(w,d),aR(-w*.32,.11,w*.64,d-.18,.08),aC(0,d*.5,.02),...aRub(0,.06)]],["Lavamani",.4,.25,(w,d)=>[aR(-w/2,0,w,d,.04),aR(-w/2+.04,.06,w-.08,d-.09,.04),aC(0,.035,.015)]],
+  ["Doccia 80x80",.8,.8,(w,d)=>[aR(-w/2,0,w,d),aR(-w/2+.04,.04,w-.08,d-.08,.05),...aCroce(w,d),aC(0,d/2,.045)]],["Doccia 120x80",1.2,.8,(w,d)=>[aR(-w/2,0,w,d),aR(-w/2+.04,.04,w-.08,d-.08,.05),aC(-w/2+.2,d/2,.045),aL(-w/2,d,w*.05,d+.03),aL(-w*.05,d+.06,w/2,d+.06)]],["Doccia ad angolo tonda",.9,.9,(w,d)=>{ const r=.55, c=[w/2-r,d-r], q=(k)=>Array.from({length:9},(z,i)=>[c[0]+(r-k)*Math.cos(i*Math.PI/16),c[1]+(r-k)*Math.sin(i*Math.PI/16)]); return [aP([[-w/2,0],[w/2,0],...q(0),[-w/2,d]]),aP([[-w/2+.04,.04],[w/2-.04,.04],...q(.04),[-w/2+.04,d-.04]]),aC(-w/2+.22,.22,.045)]; }],
+  ["Vasca",1.7,.7,(w,d)=>[aR(-w/2,0,w,d,.02),aR(-w/2+.07,.07,w-.14,d-.14,.18),aC(w/2-.22,d/2,.025),aC(w/2-.035,d/2,.02)]],["Vasca ad angolo",1.4,1.4,(w,d)=>[aP([[-w/2,0],[w/2,0],[w/2,d*.42],...Array.from({length:9},(q,i)=>[-w/2+w*.42+w*.58*Math.cos(i*Math.PI/16),d*.42+d*.58*Math.sin(i*Math.PI/16)]),[-w/2,d]]),aE(-w*.06,d*.44,w*.36,d*.36),aC(-w*.28,d*.22,.025)]],["Vasca libera",1.7,.75,(w,d)=>[aE(0,d/2,w/2,d/2),aE(0,d/2,w/2-.06,d/2-.06),aC(0,d/2,.025)]],
+  ["WC per disabili",.4,.8,(w,d)=>[...aWc(w,d),aL(w/2+.2,.05,w/2+.2,.8),aR(w/2+.18,0,.04,.05)]],["Lavatrice",.6,.6,(w,d)=>[aR(-w/2,0,w,d,.02),aL(-w/2,.1,w/2,.1),aC(0,.35,.2),aC(0,.35,.15)]],["Scaldasalviette",.5,.08,(w,d)=>[aR(-w/2,.03,w,d-.03),...Array.from({length:4},(q,i)=>aL(-w/2+w*(i+1)/5,.03,-w/2+w*(i+1)/5,d))]]]],
+ ["Studio e servizi",[["Scrivania",1.4,.7,(w,d)=>[aR(-w/2,0,w,d,.02),aR(-.27,.1,.54,.05,.01),aR(-.2,d*.55,.4,.14,.01),...aSe(0,d+.15,0)]],["Scrivania ad angolo",1.6,1.6,(w,d)=>[aP([[-w/2,0],[w/2,0],[w/2,.7],[-w/2+.95,.7],[-w/2+.7,.95],[-w/2+.7,d],[-w/2,d]]),...aRot([aR(-.27,-.03,.54,.05,.01)],-w/2+.38,.38,-45)]],["Sedia da ufficio",.6,.6,(w,d)=>[aC(0,d/2,.3),aR(-.22,d/2-.2,.44,.42,.08),aA(0,d/2,.26,200,340)]],["Schedario",.8,.45,(w,d)=>[...aBas(w,d),aL(0,0,0,d)]],
+  ["Asciugatrice",.6,.6,(w,d)=>[aR(-w/2,0,w,d,.02),aL(-w/2,.1,w/2,.1),aC(0,.35,.2),aP([[-.1,.33],[-.05,.38],[0,.33],[.05,.38],[.1,.33]],false)]],["Lavatoio",.6,.5,(w,d)=>[aR(-w/2,0,w,d,.03),...aVas(-w/2+.05,.1,w-.1,d-.15),...aRub(0,.05)]],["Caldaia",.45,.35,(w,d)=>[aR(-w/2,0,w,d),aC(0,d/2,.09),...aCroce(w,d)]],["Boiler",.5,.5,(w,d)=>[aE(0,d/2,w/2,d/2),aE(0,d/2,w/2-.04,d/2-.04)]],["Termosifone",.8,.12,(w,d)=>{ const n=Math.max(2,Math.round(w/.08)); return [aR(-w/2,.03,w,d-.03),...Array.from({length:n-1},(q,i)=>aL(-w/2+w*(i+1)/n,.03,-w/2+w*(i+1)/n,d))]; }],["Condizionatore",.9,.22,(w,d)=>[aR(-w/2,0,w,d,.03),aL(-w/2+.05,d-.05,w/2-.05,d-.05)]],["Contatore",.4,.25,(w,d)=>[aR(-w/2,0,w,d),aC(0,d/2,.07)]]]],
+ ["Scale ed esterni",[["Scala dritta",1,4.2,(w,d)=>{ const n=Math.max(2,Math.round(d/.3)), o=[aR(-w/2,0,w,d)]; for(let i=1;i<n;i++) o.push(aL(-w/2,d*i/n,w/2,d*i/n)); o.push(aL(0,d/n/2,0,d-.1),aP([[-.09,d-.28],[0,d-.1],[.09,d-.28]],false),aC(0,d/n/2,.04)); return o; }],["Scala a U",2.1,3.6,(w,d)=>{ const p=(w-.1)/2, n=Math.max(2,Math.round((d-p)/.3)), h=d-p, o=[aR(-w/2,0,w,d),aR(-.05,0,.1,h)]; for(let i=1;i<=n;i++) o.push(aL(-w/2,h*i/n,-.05,h*i/n),aL(.05,h*i/n,w/2,h*i/n)); const x=w/2-p/2; o.push(aP([[-x,.12],[-x,h+p/2],[x,h+p/2],[x,.12]],false),aP([[x-.09,.3],[x,.12],[x+.09,.3]],false),aC(-x,.12,.04)); return o; }],["Scala a chiocciola",1.5,1.5,(w,d)=>{ const r=w/2, o=[aC(0,r,r),aC(0,r,.08)]; for(let i=0;i<13;i++){ const a=rad(i*27.5-90); o.push(aL(.08*Math.cos(a),r+.08*Math.sin(a),r*Math.cos(a),r+r*Math.sin(a))); } return o; }],
+  ["Automobile",1.8,4.5,(w,d)=>[aR(-w/2,0,w,d,.35),aP([[-w*.4,d*.3],[-w*.34,d*.2],[w*.34,d*.2],[w*.4,d*.3]]),aP([[-w*.42,d*.66],[-w*.34,d*.56],[w*.34,d*.56],[w*.42,d*.66]]),aR(-w*.36,d*.3,w*.72,d*.26,.08),aL(-w*.42,d*.68,-w*.36,d*.96),aL(w*.42,d*.68,w*.36,d*.96),aR(-w/2-.12,d*.62,.12,.1,.02),aR(w/2,d*.62,.12,.1,.02)]],["Motocicletta",.7,2.1,(w,d)=>[aR(-.07,0,.14,.55,.06),aR(-.06,d-.55,.12,.55,.05),aR(-.17,.35,.34,.75,.14),aR(-.2,1.05,.4,.45,.15),aL(-w/2,d-.6,w/2,d-.6)]],["Tavolo con ombrellone",1.2,1.2,(w,d)=>[...aTon(w/2,4),Object.assign(aC(0,w/2+.32,w*.95),{lt:"TRCO",lts:.5}),aC(0,w/2+.32,.03)]],["Lettino da sole",.65,1.95,(w,d)=>[aR(-w/2,0,w,d,.05),aL(-w/2,.65,w/2,.65),...Array.from({length:5},(q,i)=>aL(-w/2+.05,.85+i*.2,w/2-.05,.85+i*.2))]],["Pianta in vaso",.5,.5,(w,d)=>[aC(0,d/2,w*.3),...Array.from({length:8},(q,i)=>{ const a=i*Math.PI/4, r=w/2, c=[Math.cos(a),Math.sin(a)], s=[-c[1]*w*.1,c[0]*w*.1]; return aP([[0,d/2],[c[0]*r*.6+s[0],d/2+c[1]*r*.6+s[1]],[c[0]*r,d/2+c[1]*r],[c[0]*r*.6-s[0],d/2+c[1]*r*.6-s[1]]]); })]],["Siepe",2,.5,(w,d)=>[aP(cloudPts([P(-w/2,.05),P(w/2,.05),P(w/2,d-.05),P(-w/2,d-.05)],.25).map(p=>[p[0],p[1]]))],],["Barbecue",1,.6,(w,d)=>[aR(-w/2,0,w,d),aR(-w*.3,.1,w*.6,d-.2),...Array.from({length:7},(q,i)=>aL(-w*.3+w*.6*(i+1)/8,.1,-w*.3+w*.6*(i+1)/8,d-.1))]]]]
+];
+const arrFind=nm=>{ for(const c of ARR) for(const a of c[1]) if(a[0]===nm) return a; return null; };
+function arrEnts(A,pb,mir){ const k=mU(), E=A.f(A.w,A.d), T=E.map(o=>{ o=JSON.parse(JSON.stringify(o)); if(mir) mirrorEnt(o,P(0,0),P(0,1)); return o; }), dx=pb==="ms"?A.w/2:pb==="md"?-A.w/2:0, dy=pb==="cc"?-A.d/2:0;
+  return T.map(o=>{ translateEnt(o,dx,dy); if(k!==1) scaleEnt(o,P(0,0),k); return o; }); }
+/* posizione: contro il muro piu vicino, oppure con un secondo punto */
+function arrPos(q,p){ const O=S.arr; if(q.length) return dist(q[0],p)>1e-9?{at:q[0],a:Math.atan2(p.y-q[0].y,p.x-q[0].x)}:null; if(!O.mur||O.pb==="cc") return null; const N=vnNear(p,.4*mU()); if(!N) return null;
+  const sd=(S.cur_w.x-N.q.x)*N.n.x+(S.cur_w.y-N.q.y)*N.n.y, u=sd<0?P(-N.u.x,-N.u.y):N.u, sn=S.snapPt&&dist(p,N.q)<1e-6*mU()?p:N.q; return {at:sn,a:Math.atan2(u.y,u.x)}; }
+const arrAt=R=>arrEnts(S.extra.arrA,S.arr.pb,S.extra.arrM).map(o=>{ if(R.a) rotateEnt(o,P(0,0),R.a); translateEnt(o,R.at.x,R.at.y); return o; });
+defT("arredo",{nm:"Arredo",n:1,prev0:1,nolab:1,pr:["Clicca il muro a cui appoggiarlo, oppure un punto libero (L = specchia, tasto destro = fine)","Clicca un secondo punto per l'orientamento"],
+  init:async()=>S.extra.arrA?undefined:(arrDialog(),false),
+  prev:(q,p)=>{ arrAt(arrPos(q,p)||{at:p,a:0}).forEach(pvE); },
+  run:q=>{ const R=arrPos(q.length>1?[q[0]]:[],q[q.length-1]); if(!R){ S.pts=[q[0]]; return; } pushUndo(); let ly=S.cur; if(S.arr.lay){ ly=S.layers.findIndex(l=>l.name.toUpperCase()==="ARREDI"); if(ly<0){ S.layers.push({name:"ARREDI",aci:8,hex:"#8a8f98",vis:true,lock:false,lt:"CONT",lw:0.13}); ly=S.layers.length-1; renderLayers(); } }
+    const g=newGrp(); arrAt(R).forEach(o=>{ o.grp=g; o.sy=1; o.layer=ly; addEnt(o); }); return S.extra.arrA.nm+" inserito. Clicca un altro punto o tasto destro per finire"; }});
+{ const L=()=>{ if(S.tool==="vano"){ S.extra.vnFlip=!S.extra.vnFlip; draw(); return true; } if(S.tool==="arredo"){ S.extra.arrM=!S.extra.arrM; draw(); return true; } return false; };
+  document.addEventListener("keydown",ev=>{ if(!/^l$/i.test(ev.key)||ev.ctrlKey||ev.metaKey||/input|textarea|select/i.test(ev.target.tagName)||modal.classList.contains("show")) return; if(L()){ ev.preventDefault(); ev.stopImmediatePropagation(); } },true);
+  const o=document.createElement("button"); o.id="vnBtn"; o.style.display="none"; o.onclick=L; const t=document.getElementById("tbar"); t.insertBefore(o,t.lastElementChild);
+  const p=paintTools; paintTools=function(){ p(); o.style.display=S.tool==="vano"||S.tool==="arredo"?"":"none"; o.textContent=S.tool==="arredo"?"SPECCHIA":"CAMBIA LATO"; }; }
+
+/* ---------- finestra Simboli: tre schede ---------- */
+function symTabs(on){ return '<h3>Simboli</h3><div class="gtabs" style="margin-bottom:10px">'+[["vano","Porte e finestre"],["arredo","Arredi"],["altri","Impianti e altri simboli"]].map(a=>'<button data-tab="'+a[0]+'"'+(a[0]===on?' class="on"':'')+'>'+a[1]+'</button>').join("")+'</div>'; }
+function symTabsOn(leave){ mbox.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ if(b.classList.contains("on")) return; if(leave) leave(); const t=b.dataset.tab; setTimeout(()=>{ ui.close(); S.extra.symTab=t; symDialog(); },0); }); }
+function symDialog(){ const t=S.extra.symTab||"vano"; if(t==="vano") return setTool("vano"); if(t==="arredo") return arrDialog(); return symOld(); }
+function arrDialog(){ S.extra.symTab="arredo"; const O=S.arr; let A=S.extra.arrA&&arrFind(S.extra.arrA.nm)?S.extra.arrA:null; const k=mU();
+  mbox.innerHTML=symTabs("arredo")+'<div class="arw"><div class="arc">'+ARR.map(c=>'<button data-ac="'+c[0]+'">'+c[0]+' <span class="note">'+c[1].length+'</span></button>').join("")+'</div><div class="arg" id="arG"></div></div><div class="arb"><div class="prow"><label id="arN">Scegli un arredo</label><span class="u">largo</span><input id="arW"><span class="u">profondo</span><input id="arD"><span class="u">'+gsuf()+'</span></div><div class="prow"><label>Punto di inserimento</label><select id="arP">'+[["mc","centro del lato contro il muro"],["ms","spigolo sinistro contro il muro"],["md","spigolo destro contro il muro"],["cc","centro dell'arredo"]].map(a=>'<option value="'+a[0]+'"'+(O.pb===a[0]?" selected":"")+'>'+a[1]+'</option>').join("")+'</select></div>'+
+    '<label class="osrow c2"><input type="checkbox" id="arM"'+(O.mur?" checked":"")+'><span>Appoggialo da solo al muro vicino al clic</span></label><label class="osrow c2"><input type="checkbox" id="arL"'+(O.lay?" checked":"")+'><span>Mettilo nel layer ARREDI (lo creo se manca)</span></label></div><div class="mbtns"><button id="mc">Annulla</button><button class="pri" id="mo">Inserisci</button></div>';
+  modal.classList.add("show"); const q=s=>mbox.querySelector(s); symTabsOn();
+  const sel=()=>{ mbox.querySelectorAll("[data-ar]").forEach(b=>b.classList.toggle("on",!!A&&b.dataset.ar===A.nm)); q("#mo").disabled=!A; if(A){ q("#arN").textContent=A.nm; q("#arW").value=fu(A.w*k); q("#arD").value=fu(A.d*k); } };
+  const cat=c=>{ O.cat=c; mbox.querySelectorAll("[data-ac]").forEach(b=>b.classList.toggle("on",b.dataset.ac===c)); const L=(ARR.find(x=>x[0]===c)||ARR[0])[1]; q("#arG").innerHTML=L.map(a=>'<button data-ar="'+a[0]+'">'+symSvg(a[3](a[1],a[2]))+'<span>'+a[0]+'</span><span class="note">'+Math.round(a[1]*100)+' x '+Math.round(a[2]*100)+'</span></button>').join("");
+    mbox.querySelectorAll("[data-ar]").forEach(b=>{ const pick=()=>{ const a=arrFind(b.dataset.ar); A={nm:a[0],w:a[1],d:a[2],f:a[3]}; sel(); }; b.onclick=pick; b.ondblclick=()=>{ pick(); q("#mo").click(); }; }); sel(); };
+  mbox.querySelectorAll("[data-ac]").forEach(b=>b.onclick=()=>cat(b.dataset.ac)); cat(ARR.some(c=>c[0]===O.cat)?O.cat:ARR[0][0]);
+  q("#mc").onclick=()=>ui.close(); q("#mo").onclick=()=>{ if(!A) return; const w=toN(q("#arW").value), d=toN(q("#arD").value); if(!(w>0)||!(d>0)){ q(w>0?"#arD":"#arW").focus(); say("Scrivi una misura maggiore di zero"); return; } A=Object.assign({},A,{w:w/k,d:d/k}); O.pb=q("#arP").value; O.mur=q("#arM").checked; O.lay=q("#arL").checked; S.extra.arrA=A; S.extra.arrM=false; saveCfg(); ui.close(); setTool("arredo"); }; }
+{ const st=document.createElement("style"); st.textContent=`
+.mbox svg.syv{width:100%;height:100%;stroke-width:1.2} .mbox .vnw{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;width:min(720px,88vw)} .mbox .vnt{display:grid;gap:6px}
+.mbox .vnt button,.mbox .arg button{border:1px solid var(--line);border-radius:4px;background:var(--inp2);color:var(--ink);font-size:12px;padding:6px;display:flex;align-items:center;gap:10px;text-align:left} .mbox .vnt button.on,.mbox .arg button.on,.mbox .arc button.on{border-color:var(--acc);background:#4d9fff2b}
+.mbox .sth{width:92px;height:44px;flex:0 0 92px} .mbox .vnp{height:150px;border:1px solid var(--line);border-radius:4px;margin-top:8px;padding:6px;background:var(--inp2)} .mbox .vnw .prow label{width:118px} .mbox .vnw .prow input{max-width:110px}
+.mbox .vnw .osrow input,.mbox .arb .osrow input,.mbox .prt input[type=checkbox],.mbox .prt input[type=radio]{width:auto;margin:0}
+.mbox .arw{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;width:min(720px,88vw)} .mbox .arc{display:flex;flex-direction:column;gap:3px} .mbox .arc button{text-align:left;padding:6px 8px;border:1px solid transparent;border-radius:4px;color:var(--ink);font-size:12.5px} .mbox .arg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;height:44vh;overflow:auto;align-content:start} .mbox .arg button{flex-direction:column;gap:2px;text-align:center;justify-content:flex-start} .mbox .arg svg.syv{height:70px;flex:0 0 70px} .mbox .arg .note{margin:0}
+.mbox .arb{margin-top:8px} .mbox .arb .prow label{width:150px} .mbox .arb .prow input{max-width:80px} #mo[disabled]{opacity:.45}
+@media (max-width:760px){ .mbox .vnw,.mbox .arw{grid-template-columns:minmax(0,1fr)} .mbox .arc{flex-direction:row;flex-wrap:wrap} .mbox .arg{height:32vh} .mbox .vnt{grid-template-columns:repeat(3,minmax(0,1fr))} .mbox .vnt button{flex-direction:column;text-align:center} .mbox .sth{width:100%;flex:0 0 40px} .mbox .vnp{height:110px} }
+`; document.head.appendChild(st); }
+{ const o=cmd; cmd=async function(c){ if(c==="draw.sym") return symDialog(); if(c==="draw.vano"){ S.extra.symTab="vano"; return symDialog(); } if(c==="draw.arredo") return arrDialog(); return o(c); }; }
+
+/* ============================================================
+   V1.3 — stampa: scelta della finestra sul disegno, stile e memoria
+   ============================================================ */
+const pwBack=()=>{ const s=S.extra.prtBack; if(!s) return; S.extra.prtBack=null; setTimeout(()=>printDialog(s),0); };
+defT("pwin",{nm:"Finestra di stampa",n:2,once:1,nolab:1,pr:["Clicca il primo angolo della zona da stampare","Clicca l'angolo opposto"],
+  prev:(q,p)=>{ const A=w2s(q[0].x,q[0].y), B=w2s(p.x,p.y); ctx.save(); ctx.setLineDash([]); ctx.strokeStyle=CVT.pv; ctx.fillStyle="#4d9fff22"; ctx.lineWidth=1.4; ctx.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]); ctx.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]); ctx.fillStyle=CVT.pv; ctx.font="11px Arial"; ctx.textAlign="left"; ctx.textBaseline="bottom"; ctx.fillText(fus(Math.abs(p.x-q[0].x))+" x "+fus(Math.abs(p.y-q[0].y)),B[0]+10,B[1]-8); ctx.restore(); },
+  run:q=>{ const a=q[0], b=q[1]; if(Math.abs(a.x-b.x)<1e-9||Math.abs(a.y-b.y)<1e-9) S.extra.pwin=null; else S.extra.pwin={x1:Math.min(a.x,b.x),y1:Math.min(a.y,b.y),x2:Math.max(a.x,b.x),y2:Math.max(a.y,b.y)}; pwBack(); }});
+{ const st=setTool; setTool=async function(t){ const la=S.lastAction, r=await st(t); if(t==="pwin") S.lastAction=la; else if(t!=="select"||S.tool!=="pwin") S.extra.prtBack=null; return r; };
+  const c=cancelTool; cancelTool=function(){ if(S.tool==="pwin"&&!S.pts.length){ S.tool="select"; paintTools(); promptNow(); draw(); return pwBack(); } return c(); };
+  const e=endCommand; endCommand=function(){ const w=S.tool==="pwin"; e(); if(w&&S.tool!=="pwin") pwBack(); };
+  const cf=cfgObj; cfgObj=function(){ return Object.assign(cf(),{prt:{st:PRT.st,setups:PRT.setups,tables:PRT.tables},vn:S.vn,arr:S.arr}); };
+  const ap=applyCfgObj; applyCfgObj=function(o){ ap(o); try{ if(o.prt){ PRT.st=o.prt.st||{}; PRT.setups=o.prt.setups||{}; PRT.tables=o.prt.tables||{}; } if(o.vn) S.vn=Object.assign({},VN_DEF,o.vn); if(o.arr) S.arr=Object.assign(S.arr,o.arr); }catch(x){} }; }
+{ const st=document.createElement("style"); st.textContent=`
+.mbox .prt{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 12px;width:min(860px,90vw)} .mbox:has(.prt){max-width:min(910px,96vw)} .mbox .prt .prow label{width:74px} .mbox .prt .prow select{flex:1;min-width:0} .mbox .prt .prow input{min-width:0} .mbox .pr2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px} .mbox .prt .prow input{padding:3px 6px}
+.mbox .prv{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px} .mbox .prm{text-align:center} .mbox .prm>div{height:118px;display:grid;place-items:center;background:#5b6470;padding:6px;border-radius:3px} .mbox .prm img{max-width:100%;max-height:100%;min-width:0;min-height:0;background:#fff;object-fit:contain}
+.mbox .pbt{border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:var(--ink);padding:4px 10px;font-size:12px;white-space:nowrap} .mbox .pbt:hover{border-color:var(--acc)} .mbox .prt input[type=range]{padding:0} .mbox .prt p.note{min-height:0}
+.mbox .pnw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;width:min(640px,88vw);margin-top:8px} .mbox .pnl{height:270px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:var(--inp2);margin:4px 0} .mbox .pnl button{display:flex;align-items:center;gap:8px;width:100%;padding:4px 8px;font-size:12.5px;color:var(--ink);text-align:left} .mbox .pnl button.on{background:#4d9fff3d} .mbox .pnl i{width:16px;height:14px;border:1px solid var(--line);flex:0 0 16px} .mbox .pnl span{flex:1} .mbox .pnl b{font-weight:400;color:var(--ink2)} .mbox .pnw input[type=checkbox]{width:auto;margin:0} .mbox .pnw .prow select{flex:1;min-width:0}
+#prtPv{position:fixed;inset:0;z-index:300;background:#4a5058;display:flex;flex-direction:column} #prtPv .pvb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);font-size:13px} #prtPv .pvb i{flex:1} #prtPv .pvb button{border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:var(--ink);padding:5px 12px} #prtPv .pvb button.pri{background:var(--acc);color:#fff}
+#prtPv .pvs{flex:1;min-height:0;overflow:auto;display:grid;place-items:safe center;padding:20px;box-sizing:border-box;cursor:grab} #prtPv img{display:block;background:#fff;box-shadow:0 4px 18px #0008;max-width:none}
+@media (max-width:760px){ .mbox .prt,.mbox .pnw{grid-template-columns:minmax(0,1fr)} .mbox .pnl{height:30vh} }
+`; document.head.appendChild(st); }
+
 /* ============================================================
    AgrimensorAM — INTERFACCIA: colori, menu e barre come AutoCAD classico
    ============================================================ */
@@ -7660,23 +7998,23 @@ function mlFlip(){ if(!S.extra.mlP||S.extra.mlP==="c") return say("Il muro \u00e
 /* ---------- menu ---------- */
 IC.icosz='<path d="M3 15h6v6H3z"/><path class="b2" d="M11 3h10v10H11z"/><path class="t" d="M6 11V7h3M18 16v3h-5"/>'; IC.fitdisp='<rect x="2.5" y="4" width="19" height="13" rx="1"/><path d="M9 21h6M12 17v4"/><path class="b2" d="M6 9.5V7h2.5M18 11.5V14h-2.5M15.5 7H18v2.5M8.5 14H6v-2.5"/>';
 const MENUS=[
- ["File",["file.new|Nuovo disegno||fnew","file.open|Apri disegno (.cad2d)...|Ctrl+O|fopen","file.save|Salva disegno (.cad2d)...|Ctrl+S|fsave","-",
+ ["File",["file.new|Nuovo disegno||fnew","file.open|Apri disegno (.cad2d)...|Ctrl+O|fopen","file.riprendi|Riprendi l'ultimo disegno||","file.save|Salva disegno (.cad2d)...|Ctrl+S|fsave","-",
   "file.opendxf|Apri DXF...||dxfins","file.exportdxf|Salva come DXF...||","file.dwg|Apri / salva DWG...||","file.copydxf|Copia DXF negli appunti||","-",
   "file.print|Stampa e PDF...|Ctrl+P|print","file.exportsvg|Esporta SVG (disegno nudo)||","-","file.purge|Elimina elementi non usati...||purge","-",
   "tools.cfgexp|Esporta impostazioni (per un altro PC)...||","tools.cfgimp|Importa impostazioni...||","-","file.install|Installa come applicazione||"]],
  ["Modifica",["edit.undo|Annulla|Ctrl+Z|undo","edit.redo|Ripristina|Ctrl+Y|redo","edit.repeat|Ripeti l'ultimo comando|Invio|","-","edit.cut|Taglia|Ctrl+X|clipcut","edit.copy|Copia|Ctrl+C|clipcopy","edit.paste|Incolla|Ctrl+V|paste","-",
   "acad.copy|Copia per AutoCAD||accopy","acad.pasteorig|Incolla da AutoCAD in coordinate originali||acpaste","acad.pastebase|Incolla da AutoCAD con punto base||acpasteb","-",
   "edit.delete|Cancella|Canc|erase","edit.selall|Seleziona tutto|Ctrl+A|","edit.qsel|Selezione rapida...||qsel","edit.simili|Seleziona simili||","edit.sellayer|Seleziona tutto il layer corrente||","edit.selinv|Inverti selezione||","edit.selnone|Deseleziona|Esc|","-","edit.find|Trova e sostituisci testo...|Ctrl+F|find"]],
- ["Visualizza",["view.regen|Rigenera||",{l:"Zoom",ic:"zoom",i:["view.zwin|Finestra||zwin","view.extents|Tutto|Z|zoom","view.zin|Avanti|+|zin","view.zout|Indietro|-|zout","view.prev|Precedente||zprev"]},"view.pan|Pan||pan","-",
+ ["Visualizza",["view.regen|Rigenera||",{l:"Zoom",ic:"zoom",i:["view.zwin|Finestra||zwin","view.zext|Estensione||zext","view.extents|Tutto|Z|zoom","view.zin|Avanti|+|zin","view.zout|Indietro|-|zout","view.prev|Precedente||zprev"]},"view.pan|Pan||pan","-",
   "view.grid|Griglia: sì / no|F7|","view.ortho|Orto: sì / no|F8|","view.snap|Snap a oggetto: sì / no|F3|","view.polar|Polare: sì / no|F10|","view.lw|Spessori di linea: sì / no||","-",
   "view.theme|Aspetto e colori...||theme","view.pals|Barre degli strumenti e finestre...||","view.palreset|Rimetti le barre al loro posto||","view.lock|Blocca / sblocca le barre||lockC","-","view.phone|Modalità telefono...||","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione al display||fitdisp","view.autofit|Adattamento automatico: sì / no||"]],
- ["Inserisci",["draw.insert|Blocco...||binsert","draw.sym|Simboli (porte, sanitari, impianti)...||sym","-","file.importdxf|DXF nel disegno...||dxfins","ins.raster|Immagine raster...||imgins","ins.pdf|PDF come disegno...||pdfins","-","topo.import|Rilievo topografico...||timp","topo.pregeopdf|Modulistica Pregeo in PDF...||tpdf"]],
+ ["Inserisci",["draw.insert|Blocco...||binsert","draw.vano|Porte e finestre...||sym","draw.arredo|Arredi...||sym","draw.sym|Simboli...||sym","-","file.importdxf|DXF nel disegno...||dxfins","ins.raster|Immagine raster...||imgins","ins.pdf|PDF come disegno...||pdfins","-","topo.import|Rilievo topografico...||timp","topo.pregeopdf|Modulistica Pregeo in PDF...||tpdf"]],
  ["Formato",["fmt.layers|Layer...||lman",{l:"Strumenti layer",ic:"liso",i:["layer.pick|Rendi corrente il layer di un oggetto||lfrom","layer.prev|Layer precedente||lprev","-","layer.iso|Isola layer||liso","layer.uniso|Fine isolamento layer||luniso","layer.off|Spegni il layer di un oggetto||loff","layer.allon|Accendi tutti i layer||lon","layer.lock|Blocca il layer di un oggetto||llock","layer.unlockall|Sblocca tutti i layer||lunl","-","layer.tocur|Sposta oggetti sul layer corrente||ltocur"]},
   "fmt.color|Colore...||colors","fmt.ltypes|Tipo di linea...||ltypes","fmt.ltscale|Scala dei tipi di linea...||","fmt.layer|Proprietà del layer corrente...||","-","fmt.tstyles|Stile di testo...||tstyle","dim.style|Stile di quota...||dimsty","tools.pstyle|Stile punto...||ptsty","-","fmt.texth|Altezza dei testi nuovi...||","fmt.dimh|Altezza delle quote...||","-","fmt.units|Unità...||units"]],
  ["Strumenti",[{l:"Interroga",ic:"dist",i:["meas.dist|Distanza||dist","meas.area|Area e perimetro||area","meas.obj|Area e perimetro di un oggetto||measobj","meas.ang|Angolo||measang","meas.rad|Raggio e diametro||dimrad","meas.id|Coordinate di un punto||idpt"]},"-","edit.qsel|Selezione rapida...||qsel",{l:"Ordine di visualizzazione",ic:"oFront",i:["ord.front|Porta in primo piano||oFront","ord.back|Porta in fondo||oBack","ord.above|Porta sopra un oggetto||oAbove","ord.below|Porta sotto un oggetto||oBelow","-","ord.text|Testi e quote in primo piano||oText","ord.hatch|Tratteggi in fondo||oHatch"]},"mod.group|Raggruppa||group","mod.ungroup|Separa gruppo||ungroup","-","tools.osnap|Impostazioni disegno (snap, orto, griglia)...||snSet","view.cursor|Cursore e selezione...||cursor","tools.rclick|Pulsante destro del mouse...||","-","view.icons|Dimensione delle icone...||icosz","view.fit|Adatta visualizzazione alle dimensioni del display||fitdisp","-",{l:"Sfondo del disegno",ic:"bgK",i:["view.bgblack|Nero assoluto||bgK","view.bgwhite|Bianco||bgW","view.bggray|Grigio scuro||bgG","-","view.theme|Altri colori...||theme"]}]],
  ["Disegna",["draw.line|Linea||line","draw.ray|Raggio||ray",{l:"Linea di costruzione",ic:"xline",i:["draw.xline|Per due punti||xline","draw.xlh|Orizzontale||","draw.xlv|Verticale||"]},"draw.mline|Muro (multilinea)...||mline","-","draw.pline|Polilinea||pline","draw.poly|Poligono...||poly","draw.rect|Rettangolo||rect","-",
   {l:"Arco",ic:"arc3",i:["draw.arc3|3 punti||arc3","draw.arcsce|Inizio, centro, fine||arcces","draw.arcces|Centro, inizio, fine||arcces","draw.arcser|Inizio, fine, raggio...||"]},{l:"Cerchio",ic:"circle",i:["draw.circle|Centro, raggio||circle","draw.circd|Centro, diametro||circd","draw.circle2|2 punti||circle2","draw.circ3|3 punti||circ3","draw.circttr|Tangente, tangente, raggio...||circttr"]},"draw.donut|Anello...||donut","draw.spline|Spline||spline",{l:"Ellisse",ic:"ellc",i:["draw.ellc|Centro||ellc","draw.elle|Asse, fine||elle","draw.ella|Arco||ella"]},"-",
-  {l:"Blocco",ic:"block",i:["mod.block|Crea...||block","draw.insert|Inserisci...||binsert"]},{l:"Punto",ic:"point",i:["draw.point|Punto||point","draw.divide|Dividi in parti uguali...||divide","draw.measure|Misura...||measure"]},"-","draw.hatch|Tratteggio...||hatch","draw.bound|Contorno||bound","draw.wipe|Copertura||wipe","draw.revcloud|Fumetto di revisione...||revcloud","-","draw.table|Tabella...||table","draw.text|Testo||text","draw.leader|Direttrice||leader","draw.sym|Simboli...||sym"]],
+  {l:"Blocco",ic:"block",i:["mod.block|Crea...||block","draw.insert|Inserisci...||binsert"]},{l:"Punto",ic:"point",i:["draw.point|Punto||point","draw.divide|Dividi in parti uguali...||divide","draw.measure|Misura...||measure"]},"-","draw.hatch|Tratteggio...||hatch","draw.bound|Contorno||bound","draw.wipe|Copertura||wipe","draw.revcloud|Fumetto di revisione...||revcloud","-","draw.table|Tabella...||table","draw.text|Testo||text","draw.leader|Direttrice||leader","-","draw.vano|Porte e finestre...||sym","draw.arredo|Arredi...||sym","draw.sym|Simboli...||sym"]],
  ["Quota",["dim.quick|Quota rapida||dimquick","-","dim.hor|Orizzontale||dimhor","dim.ver|Verticale||dimver","dim.ali|Allineata||dimali","dim.arc|Lunghezza arco||dimarc",{l:"Coordinata",ic:"dimord",i:["dim.ordx|X (Est)||","dim.ordy|Y (Nord)||"]},"-","dim.rad|Raggio||dimrad","dim.dia|Diametro||dimdia","dim.ang|Angolare||dimang","-","dim.base|Linea di base||dimbase","dim.cont|Continua||dimcont","-","dim.cen|Segno di centro||dimcen","draw.leader|Direttrice||leader","mod.dimtext|Cambia il testo di una quota...||","-","dim.style|Stile di quota...||dimsty"]],
  ["Edita",["mod.matchprop|Corrispondenza proprietà||matchp",{l:"Oggetto",ic:"pedit",i:["mod.pedit|Polilinea...||pedit","fmt.tstyle|Testo...||tstyle","mod.addv|Aggiungi vertice||addv","mod.delv|Togli vertice||delv","mod.reverse|Inverti direzione||reverse","-","mod.upper|Testo tutto MAIUSCOLO||","mod.lower|Testo tutto minuscolo||"]},"-","edit.delete|Cancella|Canc|erase","mod.copy|Copia||copy","mod.mirror|Specchio||mirror",{l:"Offset",ic:"offset",i:["mod.offset|A una distanza...||offset","mod.offthr|Per un punto||offthr"]},"mod.array|Serie...||array","mod.overkill|Elimina doppioni||overkill","-",
   "mod.move|Sposta||move",{l:"Ruota",ic:"rotate",i:["mod.rotate|Di un angolo||rotate","mod.rotref|Con riferimento||rotref","mod.rotcopy|Ruota e copia||rotcopy"]},{l:"Scala",ic:"scale",i:["mod.scale|Con un fattore||scale","mod.scaleref|Con riferimento||scaleref"]},"mod.stretch|Stira||stretch","mod.lengthen|Allunga...||lengthen","mod.align|Allinea||align","-","mod.trim|Taglia||trim","mod.extend|Estendi||extend","mod.break1|Spezza in un punto||brk1","mod.break|Spezza||brk","draw.divide|Dividi in parti uguali...||divide","mod.join|Unisci||join","mod.chamfer|Cima...||chamfer","mod.fillet|Raccordo...||fillet","-","mod.explode|Esplodi||explode"]],
@@ -7698,7 +8036,7 @@ const MENUS=[
 { const ic={b:"var(--i1)",a:"var(--ib)"}, T=(t,i,n)=>({t,ic:i,nm:n}), C=(c,i,n)=>({c,ic:i,nm:n}), N=(s,i,n)=>({s,ic:i,nm:n}), s={sep:1};
  const NEW=[
  {id:"std",nm:"Standard",dock:"top",items:[C("file.new","fnew","Nuovo disegno"),C("file.open","fopen","Apri disegno (Ctrl+O)"),C("file.save","fsave","Salva disegno (Ctrl+S)"),C("file.print","print","Stampa e PDF (Ctrl+P)"),s,C("edit.cut","clipcut","Taglia negli appunti (Ctrl+X)"),C("edit.copy","clipcopy","Copia negli appunti (Ctrl+C)"),C("edit.paste","paste","Incolla (Ctrl+V)"),C("mod.matchprop","matchp","Corrispondenza proprietà"),s,C("edit.undo","undo","Annulla (Ctrl+Z)"),C("edit.redo","redo","Ripristina (Ctrl+Y)"),s,C("edit.qsel","qsel","Selezione rapida"),C("edit.find","find","Trova e sostituisci testo (Ctrl+F)")]},
- {id:"vista",nm:"Zoom",dock:"top",items:[T("select","cursor","Seleziona"),T("pan","pan","Pan (sposta la vista)"),T("zwin","zwin","Zoom finestra"),C("view.extents","zoom","Zoom tutto"),C("view.zin","zin","Zoom avanti"),C("view.zout","zout","Zoom indietro"),C("view.prev","zprev","Zoom precedente")]},
+ {id:"vista",nm:"Zoom",dock:"top",items:[T("select","cursor","Seleziona"),T("pan","pan","Pan (sposta la vista)"),T("zwin","zwin","Zoom finestra"),C("view.zext","zext","Zoom estensione (riempie lo schermo col disegno)"),C("view.extents","zoom","Zoom tutto"),C("view.zin","zin","Zoom avanti"),C("view.zout","zout","Zoom indietro"),C("view.prev","zprev","Zoom precedente")]},
  {id:"stili",nm:"Stili",dock:"top",items:[C("fmt.tstyles","tstyle","Stile di testo"),C("dim.style","dimsty","Stile di quota"),C("fmt.ltypes","ltypes","Tipi di linea"),C("fmt.color","colors","Colore per i nuovi oggetti"),C("tools.pstyle","ptsty","Stile punto")]},
  {id:"layerst",nm:"Strumenti layer",dock:"top",items:[C("layer.pick","lfrom","Rendi corrente il layer di un oggetto"),C("layer.iso","liso","Isola layer"),C("layer.uniso","luniso","Fine isolamento layer"),C("layer.off","loff","Spegni il layer di un oggetto"),C("layer.allon","lon","Accendi tutti i layer"),C("layer.lock","llock","Blocca il layer di un oggetto"),C("layer.unlockall","lunl","Sblocca tutti i layer"),C("layer.tocur","ltocur","Sposta oggetti sul layer corrente")]},
  {id:"osnap",nm:"Snap a oggetto",dock:"top",items:[N("end","snEnd","Fine"),N("mid","snMid","Medio"),N("int","snInt","Intersezione"),N("ext","snExt","Estensione"),s,N("cen","snCen","Centro"),N("qua","snQua","Quadrante"),N("tan","snTan","Tangente"),s,N("per","snPer","Perpendicolare"),N("ins","snIns","Inserimento"),N("nod","snNod","Nodo"),N("nea","snNea","Vicino"),N("gri","snGri","Griglia"),s,C("tools.osnap","snSet","Impostazioni snap a oggetto")]},
@@ -7952,12 +8290,100 @@ function icoDialog(){
     if(c==="view.fit"){ S.ico="auto"; if(!S.palUser) fitScreen(true); icoRedo(); zoomExtents(); saveCfg(); return say("Visualizzazione adattata al display: icone da "+ICPX+" px"); }
     return o.apply(this,arguments); }; }
 { const l=document.getElementById("pbLock"), n=document.createElement("button"); n.className="pbtn2"; n.id="pbFit"; n.title="Adatta visualizzazione alle dimensioni del display"; n.innerHTML=svgIc("fitdisp"); n.onclick=()=>cmd("view.fit"); l.parentNode.insertBefore(n,l); }
+/* ============================================================
+   V1.4 — rilievi GPS in distanze reali, come Analist.
+   In UTM le distanze sono accorciate (al centro del fuso 40 cm ogni km): qui le distanze sono quelle sul piano
+   orizzontale della base GPS, ma il disegno resta sulle coordinate UTM: il centro del rilievo sta nel suo punto UTM esatto
+   e il Nord è quello della carta. Allontanandosi dal centro le coordinate si scostano di 4 cm ogni 100 m: sono le distanze vere.
+   Il piano sta nel disegno (S.geo.pl = ECEF della base; pl.u = aggancio alle UTM). PLN è il piano usato mentre si legge un file: null = UTM.
+   ============================================================ */
+function plRef(pl){ const k=pl.X+","+pl.Y+","+pl.Z; if(!plRef.c||plRef.k!==k){ const g=ecef2geo(pl.X,pl.Y,pl.Z), f=rad(g[0]), l=rad(g[1]); plRef.k=k; plRef.c={sf:Math.sin(f),cf:Math.cos(f),sl:Math.sin(l),cl:Math.cos(l),h:g[2]}; } return plRef.c; }
+function plEN(pl,lat,lon,he){ if(!pl) return geo2utm(lat,lon,TOPO.utm||33); const r=plRef(pl), c=geo2ecef(lat,lon,+he||0), x=c[0]-pl.X, y=c[1]-pl.Y, z=c[2]-pl.Z;
+  const e=-r.sl*x+r.cl*y, n=-r.sf*r.cl*x-r.sf*r.sl*y+r.cf*z, a=pl.u; if(!a) return [e,n]; const k=Math.cos(a.t), s=Math.sin(a.t), p=e-a.e, q=n-a.n; return [a.E+p*k-q*s, a.N+p*s+q*k]; }
+/* aggancia il piano alle UTM nel punto lat,lon (il centro del rilievo) */
+function plPlace(pl,lat,lon,he){ const b={X:pl.X,Y:pl.Y,Z:pl.Z,nm:pl.nm}, d=0.0005, o=plEN(b,lat,lon,he), u=geo2utm(lat,lon,TOPO.utm||33), n1=plEN(b,lat+d,lon,he), n0=plEN(b,lat-d,lon,he), v1=geo2utm(lat+d,lon,TOPO.utm||33), v0=geo2utm(lat-d,lon,TOPO.utm||33);
+  b.u={e:o[0],n:o[1],E:u[0],N:u[1],t:Math.atan2(v1[1]-v0[1],v1[0]-v0[0])-Math.atan2(n1[1]-n0[1],n1[0]-n0[0])}; return b; }
+/* centro dei punti già disegnati in UTM */
+function plMid(){ const ox=S.geo.set?S.geo.ox:0, oy=S.geo.set?S.geo.oy:0, Q=topoPts().map(p=>P(p.x+ox,p.y+oy)).filter(p=>isUtm(p.x,p.y)); if(!Q.length) return null; const g=utm2geo(Q.reduce((s,p)=>s+p.x,0)/Q.length,Q.reduce((s,p)=>s+p.y,0)/Q.length,TOPO.utm||33), qm=topoPts().reduce((s,p)=>s+(p.q0!==undefined?p.q0:(p.z||0)),0)/topoPts().length; return [g[0],g[1],qm+plNd()]; }
+function plInv(pl,E,N,he){ if(!pl) return utm2geo(E,N,TOPO.utm||33); const r=plRef(pl); he=+he||0; if(pl.u){ const a=pl.u, k=Math.cos(a.t), s=Math.sin(a.t), p=E-a.E, q=N-a.N; E=a.e+p*k+q*s; N=a.n-p*s+q*k; } let U=he-r.h-(E*E+N*N)/2/6371000, g;
+  for(let i=0;i<8;i++){ g=ecef2geo(pl.X-r.sl*E-r.sf*r.cl*N+r.cf*r.cl*U, pl.Y+r.cl*E-r.sf*r.sl*N+r.cf*r.sl*U, pl.Z+r.cf*N+r.sf*U); const d=he-g[2]; U+=d; if(Math.abs(d)<1e-7) break; } return [g[0],g[1]]; }
+/* differenza tra quota ellissoidica e quota scritta nel disegno */
+function plNd(){ const a=rlGet().obs.filter(o=>o.q!==undefined&&o.X!=null).map(o=>ecef2geo(o.X,o.Y,o.Z)[2]-o.q).sort((x,y)=>x-y); return a.length?a[a.length>>1]:(TOPO.N||TOPO.Nsug||0); }
+const isUtm=(x,y)=>x>100000&&x<900000&&y>1000000;
+/* piano da usare per un rilievo letto: la base delle prime misure; senza basi, il centro dei punti */
+function plFrom(res){ const G=res.recs.filter(r=>r.gps&&r.X!=null&&r.lat!=null); if(!G.length) return null; const r0=G.find(r=>r.b>=0&&res.bases[r.b]&&res.bases[r.b].X!=null), B=r0?res.bases[r0.b]:res.bases.find(b=>!b.unused&&b.X!=null);
+  const m=k=>G.reduce((s,r)=>s+r[k],0)/G.length, M=plUtmDraw()&&plMid()||[m("lat"),m("lon"),m("he")], c=B?[B.X,B.Y,B.Z]:geo2ecef(M[0],M[1],M[2]); return plPlace({X:c[0],Y:c[1],Z:c[2],nm:B?String(B.nm):""},M[0],M[1],M[2]); }
+function plRecs(r,pl){ r.recs.forEach(x=>{ if(x.loc||x.X==null||x.lat==null) return; const e=plEN(pl,x.lat,x.lon,x.he); x.E=e[0]; x.N=e[1]; }); return r; }
+{ const o=parseAny; parseAny=function(txt,fname,F){ const r=o(txt,fname,F); return PLN?plRecs(r,PLN):r; }; }
+/* rilegge il rilievo sul piano pl (così anche le stazioni celerimetriche si appoggiano a distanze vere) */
+function plRes(res,F,pl){ if(res.merged&&MG){ let r=null; PLN=pl; try{ MG.items.forEach(mgReparse); mergeAnalyze(); r=MG.res; } finally{ PLN=null; MG.items.forEach(mgReparse); mergeAnalyze(); } if(r) return r; }
+  else if(res.txt!==undefined){ PLN=pl; try{ const r=parseAny(res.txt,res.fname,F); r.fname=res.fname; r.txt=res.txt; return r; } finally{ PLN=null; } }
+  return plRecs(Object.assign({},res,{recs:res.recs.map(r=>Object.assign({},r))}),pl); }
+/* il rilievo contiene misure GPS vere (e non solo coordinate UTM già calcolate)? */
+function plGps(res,F){ const G=["anls","geomax","pregeo"]; return !!S.geo.pl||PLWANT||res.bases.some(b=>b.X!=null)||G.includes(F.id)||!!(F.cols&&(F.cols.includes("X")||F.cols.includes("lat")))||!!(res.merged&&MG&&MG.items.some(i=>i.res.bases.length||G.includes(i.det))); }
+function plUtmDraw(){ if(S.geo.pl) return false; const ox=S.geo.set?S.geo.ox:0, oy=S.geo.set?S.geo.oy:0; return topoPts().some(p=>isUtm(p.x+ox,p.y+oy)); }
+/* porta il disegno da UTM a distanze reali (pl) o da distanze reali a UTM (null). Non registra l'annulla: lo fa chi chiama */
+function plSwitch(pl){ const from=S.geo.pl||null, ox=S.geo.set?S.geo.ox:0, oy=S.geo.set?S.geo.oy:0, Nd=plNd(), H={}, key=p=>p.x.toFixed(3)+"|"+p.y.toFixed(3), P0=topoPts();
+  const oh={}; let sh=0; rlGet().obs.forEach(o=>{ if(oh[o.nm]===undefined) oh[o.nm]=ecef2geo(o.X,o.Y,o.Z)[2]; });
+  P0.forEach(p=>{ const h=oh[p.nm]!==undefined?oh[p.nm]:(p.q0!==undefined?p.q0:(p.z||0))+Nd; H[key(p)]=h; sh+=h; }); const hm=P0.length?sh/P0.length:Nd;
+  const cv=(p,h)=>{ const q=h===undefined?hm:h, g=plInv(from,p.x+ox,p.y+oy,q), e=plEN(pl,g[0],g[1],q); return P(e[0],e[1]); }, okp=p=>from&&!from.u?Math.abs(p.x)<400000&&Math.abs(p.y)<400000:isUtm(p.x+ox,p.y+oy);
+  const first=e=>{ let f=null; mapPts(cloneEnt(e),p=>{ if(!f) f=p; return p; }); return f; };
+  const A=P0.filter(okp), c=A.length?P(A.reduce((s,p)=>s+p.x,0)/A.length,A.reduce((s,p)=>s+p.y,0)/A.length):(S.ents.length?first(S.ents[0]):null);
+  let n=0; if(c&&okp(c)){ const a=cv(c), b=cv(P(c.x+100,c.y)), al=Math.atan2(b.y-a.y,b.x-a.x), k=dist(a,b)/100, old={}, now={}, tx=[]; P0.forEach(p=>old[p.id]={x:p.x,y:p.y});
+    S.ents.forEach(e=>{ const f=first(e); if(!f||!okp(f)) return; n++; if(e.type==="text"&&e.pid&&old[e.pid]){ tx.push(e); return; }
+      dimTurn(e,deg(al)); const L=[]; mapPts(cloneEnt(e),p=>{ L.push(p); return p; }); const h0=e.h;
+      rotateEnt(e,P(0,0),al); scaleEnt(e,P(0,0),k); if(h0!==undefined&&e.type!=="image") e.h=h0; let i=0; mapPts(e,()=>{ const p=L[i++]; return cv(p,H[key(p)]); }); });
+    S.ents.forEach(e=>{ if(old[e.id]) now[e.id]=e; }); tx.forEach(e=>{ const o=old[e.pid], q=now[e.pid]; e.x+=q.x-o.x; e.y+=q.y-o.y; }); }
+  regList().forEach(r=>{ if(!(from&&!from.u?Math.abs(r.E)<400000&&Math.abs(r.N)<400000:isUtm(r.E,r.N))) return; const h=oh[r.nm]!==undefined?oh[r.nm]:(+r.Q||0)+Nd, g=plInv(from,r.E,r.N,h), e=plEN(pl,g[0],g[1],h); r.E=e[0]; r.N=e[1]; });
+  S.geo={ox:0,oy:0,set:false}; if(pl) S.geo.pl=pl; return n; }
+function plRealCmd(on){ if(on&&S.geo.pl&&!S.geo.pl.u) return plOnUtm(); if(on&&S.geo.pl) return say("Il disegno è già in distanze reali"); if(!on&&!S.geo.pl) return say("Il disegno è già in UTM");
+  let pl=null; if(on){ if(!plUtmDraw()) return say("Nel disegno non ci sono punti in coordinate UTM da convertire"); const rl=rlGet(), o0=rl.obs.find(o=>o.b&&rl.bases.some(b=>b.id===o.b&&b.X!=null)), B=o0?rl.bases.find(b=>b.id===o0.b):rl.bases.find(b=>b.X!=null);
+    const M=plMid(), c=B?[B.X,B.Y,B.Z]:geo2ecef(M[0],M[1],M[2]); pl=plPlace({X:c[0],Y:c[1],Z:c[2],nm:B?String(B.nm):""},M[0],M[1],M[2]); }
+  pushUndo(); plSwitch(pl); topoRefresh(); renderLayers(); renderProps(); zoomExtents(); draw(); info(); renderTopoPanel();
+  say(on?"Disegno portato in distanze reali, come in Analist (Annulla per tornare indietro)":"Disegno portato in coordinate UTM "+(TOPO.utm||33)+": le distanze sono quelle ridotte della carta"); }
+/* disegni fatti con la V1.4 (base in 0,0): li porto sulle coordinate UTM tenendo le distanze reali */
+function plOnUtm(){ const Q=topoPts(); if(!Q.length) return say("Nel disegno non ci sono punti del rilievo"); const m=f=>Q.reduce((s,p)=>s+f(p),0)/Q.length, h=m(p=>p.q0!==undefined?p.q0:(p.z||0))+plNd(), g=plInv(S.geo.pl,m(p=>p.x),m(p=>p.y),h);
+  pushUndo(); plSwitch(plPlace(S.geo.pl,g[0],g[1],h)); topoRefresh(); renderLayers(); renderProps(); zoomExtents(); draw(); info(); renderTopoPanel(); say("Disegno portato sulle coordinate UTM, con le distanze reali (Annulla per tornare indietro)"); }
+{ const o=cmd; cmd=async function(c){ if(c==="topo.reale") return plRealCmd(true); if(c==="topo.inutm") return plRealCmd(false); return o.apply(this,arguments); }; }
+/* coordinate UTM scritte a mano in un disegno con la base in 0,0: le porto sul piano del disegno */
+{ const o=addTopoPoint; addTopoPoint=function(nm,E,N,Q,t){ if(t&&S.geo.pl&&!S.geo.pl.u&&isUtm(E,N)){ const h=(+Q||0)+plNd(), g=plInv(null,E,N,h), e=plEN(S.geo.pl,g[0],g[1],h); E=e[0]; N=e[1]; } return o(nm,E,N,Q,t); }; }
+{ const o=topoExportTxt; topoExportTxt=async function(){ const PT=topoPts(); if(!S.geo.pl||!PT.length) return o();
+    if(await ui.confirm("Esporta TXT","In quali coordinate scrivo i punti?<br><br><b>Come nel disegno</b>: distanze reali.<br><b>UTM esatte</b>: quelle da caricare nello strumento GPS. Dal disegno cambiano di qualche centimetro.","Come nel disegno","UTM esatte")) return o();
+    const Nd=plNd(), txt=PT.map(p=>{ const h=(p.q0!==undefined?p.q0:(p.z||0))+Nd, g=plInv(S.geo.pl,p.x,p.y,h), u=geo2utm(g[0],g[1],TOPO.utm||33); return [p.nm,u[0].toFixed(3),u[1].toFixed(3),qShow(p).toFixed(3)].join("|")+"|"; }).join("\r\n")+"\r\n";
+    await saveAs("punti UTM.txt",txt,"text/plain"); say(PT.length+" punti esportati in coordinate UTM "+(TOPO.utm||33)); }; }
+
+/* ---------- Ruota con Riferimento, come in AutoCAD: dopo il centro, tasto R o pulsante RIFERIMENTO ---------- */
+const rrNow=()=>{ const r=S.extra.rotR; return r&&S.tool==="rotate"&&S.pts[0]===r.c?r:null; };
+const rrCan=()=>S.tool==="rotate"&&S.pts.length===1&&!rrNow();
+const RRB=document.createElement("button"); RRB.id="rrBtn"; RRB.textContent="RIFERIMENTO (R)"; RRB.title="Ruota partendo da una direzione del disegno (come Riferimento di AutoCAD)"; RRB.style.display="none"; document.getElementById("tbar").appendChild(RRB);
+const rrShow=()=>{ const d=rrCan()?"":"none"; if(RRB.style.display!==d) RRB.style.display=d; };
+function rrStart(){ if(!rrCan()) return; S.extra.rotR={c:S.pts[0],st:1}; promptNow(); draw(); }
+function rrEnd(a){ const r=rrNow(); if(!r) return; const d=a-r.a, c=r.c; S.extra.rotR=null; pushUndo(); selEnts().forEach(e=>rotateEnt(e,c,d)); S.pts=[]; S.tool="select"; paintTools(); promptNow(); renderProps(); draw(); info(); say("Ruotato di "+fmt(((deg(d)%360)+360)%360,4)+"\u00b0"); }
+RRB.onclick=()=>{ RRB.blur(); rrStart(); };
+{ const o=promptNow; promptNow=function(){ const r=rrNow(); rrShow(); if(!r){ o(); if(rrCan()) say("Ruota \u2014 Angolo: muovi il mouse o scrivilo e premi Invio, oppure premi R per il Riferimento"); return; } dynLabels();
+    say(["","Ruota, riferimento \u2014 Clicca il primo punto della direzione di adesso (di solito il centro), oppure scrivi l'angolo di adesso e premi Invio","Ruota, riferimento \u2014 Clicca il secondo punto della direzione di adesso","Ruota, riferimento \u2014 Clicca dove deve arrivare quella direzione, oppure scrivi l'angolo nuovo e premi Invio"][r.st]); }; }
+{ const o=pick; pick=async function(p){ const r=rrNow(); if(!r){ const v=await o(p); if(rrCan()) promptNow(); else rrShow(); return v; }
+    if(r.st===1){ r.p=P(p.x,p.y); r.st=2; }
+    else if(r.st===2){ if(dist(r.p,p)<1e-9) return say("I due punti coincidono: clicca un altro punto"); r.a=Math.atan2(p.y-r.p.y,p.x-r.p.x); r.st=3; }
+    else { if(dist(r.c,p)<1e-9) return say("Clicca un punto lontano dal centro di rotazione"); return rrEnd(Math.atan2(p.y-r.c.y,p.x-r.c.x)); }
+    S.snapPt=null; promptNow(); draw(); }; }
+{ const o=applyDyn; applyDyn=function(){ const r=rrNow(), A=numv(inA), L=numv(inL); if(!r||(numv(inX)!==null&&numv(inY)!==null)) return o(); const v=A!==null?A:L; [inL,inA].forEach(e=>e.value=""); if(v===null||r.st===2) return promptNow(); if(r.st===1){ r.a=rad(v); r.st=3; promptNow(); draw(); } else rrEnd(rad(v)); }; }
+/* orto e polare partono dal primo punto del riferimento */
+{ const o=effPoint; effPoint=function(){ const r=rrNow(); if(!r||r.st!==2) return o(); S.pts.push(r.p); try{ return o(); } finally{ S.pts.pop(); } }; }
+{ const o=drawPreview; drawPreview=function(){ const r=rrNow(); rrShow(); if(!r) return o(); if(r.st===1) return; const p=effPoint(), f=r.st===2?r.p:r.c;
+    ctx.save(); ctx.strokeStyle=CVT.pv; ctx.lineWidth=1; ctx.setLineDash([6,4]); const a=w2s(f.x,f.y), b=w2s(p.x,p.y); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); ctx.setLineDash([]);
+    if(r.st===3){ const d=Math.atan2(p.y-r.c.y,p.x-r.c.x)-r.a; selEnts().forEach(e=>{ const c=cloneEnt(e); rotateEnt(c,r.c,d); drawEnt(c,CVT.pv,1); }); } ctx.restore(); }; }
+{ const o=cancelTool; cancelTool=function(){ if(rrNow()){ S.extra.rotR=null; promptNow(); draw(); return; } const v=o(); rrShow(); return v; }; }
+{ const o=setTool; setTool=async function(t){ S.extra.rotR=null; const v=await o(t); rrShow(); return v; }; }
+{ const o=endCommand; endCommand=function(){ S.extra.rotR=null; const v=o(); rrShow(); return v; }; }
+document.addEventListener("keydown",ev=>{ if((ev.key!=="r"&&ev.key!=="R")||ev.ctrlKey||ev.metaKey||ev.altKey||!rrCan()) return; const t=ev.target; if(/input|textarea|select/i.test(t.tagName||"")&&t!==inL&&t!==inA) return; ev.preventDefault(); ev.stopPropagation(); if(t.blur) t.blur(); rrStart(); },true);
+
 /* ---------- avvio ---------- */
 function boot(st){
   tpLoad(); palDefaults(); loadCfg(); fitScreen(false); buildPals(); renderSnap(); applyPhone();
   let fit=false;
   if(st&&st.ents&&st.ents.length){ S.ents=st.ents; S.layers=st.layers||S.layers; S.cur=st.cur||0; S.nextId=st.n||1; S.view=st.view||S.view; }
-  else if(!autoload()){ demoFirstRun(); fit=true; }
+  else if(!(ricarica()&&autoload())){ tieniUltimo(); fit=true; }
   const tog=document.getElementById("dynTog"), dyn=document.getElementById("dyn");
   tog.onclick=()=>{const hid=dyn.classList.toggle("mini2");
     dyn.querySelectorAll(".r:not(:first-child),.hint").forEach(x=>x.style.display=hid?"none":"");

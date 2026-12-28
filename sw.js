@@ -1,6 +1,6 @@
 /* AgrimensorAM — funzionamento senza internet.
    Con internet prende sempre la versione nuova da GitHub; senza internet usa la copia salvata. */
-const CACHE="agrimensoram-1.2";
+const CACHE="agrimensoram-1.4";
 const FILES=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())); });
 self.addEventListener("activate",e=>{ e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE&&(x.startsWith("agrimensoram-")||x==="agrimensor-app"&&self.registration.scope.endsWith("/agrimensor/"))).map(x=>caches.delete(x)))).then(()=>self.clients.claim())); });
